@@ -51,5 +51,5 @@ export interface CheckoutModalProps {
   subtotal: number;
   isOpen: boolean;
   onClose: () => void;
-  onOrderComplete: (orderId: string) => void;
+  onOrderComplete: (orderId: string, order: Order) => void;
 }

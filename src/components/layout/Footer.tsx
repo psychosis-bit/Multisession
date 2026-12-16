@@ -23,6 +23,7 @@ const QUICK_LINKS: FooterLink[] = [
   { label: 'Catalog', href: '#catalog' },
   { label: 'Authenticity', href: '#authenticity' },
   { label: 'Size Guide', onClick: undefined },
+  { label: 'Vault Admin', onClick: undefined },
 ];
 
 const CUSTOMER_CARE: FooterLink[] = [
@@ -49,9 +50,10 @@ const FAQ_ITEMS: FAQItem[] = [
 
 interface FooterProps {
   onSizeGuideOpen?: () => void;
+  onAdminOpen?: () => void;
 }
 
-export function Footer({ onSizeGuideOpen }: FooterProps) {
+export function Footer({ onSizeGuideOpen, onAdminOpen }: FooterProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [newsletterState, setNewsletterState] = useState<'idle' | 'submitting' | 'confirmed'>('idle');
   const [email, setEmail] = useState('');
@@ -114,6 +116,10 @@ export function Footer({ onSizeGuideOpen }: FooterProps) {
                       if (link.label === 'Size Guide' && onSizeGuideOpen) {
                         e.preventDefault();
                         onSizeGuideOpen();
+                      }
+                      if (link.label === 'Vault Admin' && onAdminOpen) {
+                        e.preventDefault();
+                        onAdminOpen();
                       }
                       if (link.onClick) link.onClick();
                     }}

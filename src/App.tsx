@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { motion, useScroll, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
-import { Sparkles, ShoppingBag, Heart, Package, Ruler, ArrowRight } from 'lucide-react';
+import { Sparkles, ShoppingBag, Heart, Package, Ruler, ArrowRight, Shield } from 'lucide-react';
 import {
   fadeInUp,
   heroTitle,
@@ -11,8 +11,9 @@ import {
   hoverLift,
   tapScaleDown,
 } from '@/styles/motion';
-import { SHOES, BRANDS } from '@/data/shoes';
+import { useShoes } from '@/hooks/useShoes';
 import type { ShoeItem, ShoeCategory, BagItem } from '@/types/shoe';
+import type { Order } from '@/types/checkout';
 import { FilterBar } from '@/components/catalog/FilterBar';
 import { ShoeGrid } from '@/components/catalog/ShoeGrid';
 import { SpotlightBanner } from '@/components/catalog/SpotlightBanner';
@@ -23,6 +24,8 @@ import { CheckoutModal } from '@/components/checkout/CheckoutModal';
 import { SizeGuideModal } from '@/components/modal/SizeGuideModal';
 import { AuthenticitySection } from '@/components/layout/AuthenticitySection';
 import { Footer } from '@/components/layout/Footer';
+import { AdminUploadModal } from '@/components/admin/AdminUploadModal';
+import { saveOrderToSupabase } from '@/services/shoeService';
 
 // ============================================
 // Types & Constants
@@ -38,7 +41,7 @@ interface FilterState {
 interface ToastItem {
   id: number;
   message: string;
-  type: 'bag' | 'wishlist' | 'order';
+  type: 'bag' | 'wishlist' | 'order' | 'admin';
 }
 
 // ============================================
@@ -134,9 +137,9 @@ function calculateSubtotal(items: BagItem[]): number {
   return items.reduce((sum, item) => sum + item.shoe.price * item.quantity, 0);
 }
 
-function getRelatedShoes(currentShoe: ShoeItem | null | undefined): ShoeItem[] {
+function getRelatedShoes(currentShoe: ShoeItem | null | undefined, allShoes: ShoeItem[]): ShoeItem[] {
   if (!currentShoe) return [];
-  return SHOES.filter(
+  return allShoes.filter(
     (s) => s.id !== currentShoe.id && (s.brand === currentShoe.brand || s.category === currentShoe.category)
   ).slice(0, 4);
 }
@@ -146,6 +149,9 @@ function getRelatedShoes(currentShoe: ShoeItem | null | undefined): ShoeItem[] {
 // ============================================
 
 export function App() {
+  // --- Shoes from Supabase/Local (unified hook) ---
+  const { shoes: allShoes, brands: allBrands, loading: _shoesLoading, refreshShoes } = useShoes();
+
   // --- Hero State ---
   const [heroShoeIndex, setHeroShoeIndex] = useState(0);
   const heroImages = [
@@ -308,13 +314,45 @@ export function App() {
     setIsCheckoutOpen(true);
   }, []);
 
-  const handleOrderComplete = useCallback((orderId: string) => {
+  const handleOrderComplete = useCallback(async (orderId: string, order?: Order) => {
+    // Clear the active bag in localStorage
     setBagItems([]);
+    // Save completed order ID for confirmation toast
     setLastOrderId(orderId);
+    // Close checkout modal
     setIsCheckoutOpen(false);
+    // Persist order to Supabase (non-blocking)
+    if (order) {
+      try {
+        const orderPayload = {
+          items: order.items.map(item => ({
+            shoeId: item.shoe.id,
+            size: item.size,
+            quantity: item.quantity,
+            price: item.shoe.price,
+          })),
+          total: order.total,
+          customerEmail: order.shipping.email,
+          customerName: order.shipping.name,
+          status: 'completed',
+        };
+        await saveOrderToSupabase(orderPayload);
+      } catch (err) {
+        console.warn('[App] Failed to save order to Supabase:', err);
+      }
+    }
     showToast('order', `Order ${orderId} confirmed!`);
     setTimeout(() => setLastOrderId(null), 5000);
   }, []);
+
+  // --- Admin State ---
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+
+  const handleShoePublished = useCallback((newShoe: ShoeItem) => {
+    refreshShoes();
+    showToast('admin', `Published ${newShoe.brand} ${newShoe.model} to the vault!`);
+    setIsAdminOpen(false);
+  }, [refreshShoes]);
 
   // --- UI State ---
   const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
@@ -330,12 +368,12 @@ export function App() {
   }, []);
 
   // --- Derived State ---
-  const filteredShoes = useMemo(() => applyFilters(SHOES, filters), [SHOES, filters]);
+  const filteredShoes = useMemo(() => applyFilters(allShoes, filters), [allShoes, filters]);
 
   const spotlightShoe = useMemo(() => {
-    const grail = SHOES.find((s) => s.badge === 'GRAIL');
-    return grail || SHOES[0];
-  }, []);
+    const grail = allShoes.find((s) => s.badge === 'GRAIL');
+    return grail || allShoes[0];
+  }, [allShoes]);
 
   const bagItemCount = useMemo(() => bagItems.reduce((sum, item) => sum + item.quantity, 0), [bagItems]);
   const bagSubtotal = useMemo(() => calculateSubtotal(bagItems), [bagItems]);
@@ -578,7 +616,7 @@ export function App() {
             <span className="text-xs font-bold tracking-widest text-white uppercase">BRANDS IN THE VAULT</span>
           </div>
           <div className="relative">
-            <BrandMarquee brands={BRANDS} activeBrand={filters.brand} onBrandClick={handleFilterChange} />
+            <BrandMarquee brands={allBrands} activeBrand={filters.brand} onBrandClick={handleFilterChange} />
           </div>
         </div>
       </section>
@@ -623,7 +661,7 @@ export function App() {
           </motion.div>
 
           {/* Filter Bar */}
-          <FilterBar shoes={SHOES} onFilterChange={handleFilterChange} />
+          <FilterBar shoes={allShoes} onFilterChange={handleFilterChange} />
 
           {/* Shoe Grid */}
           <ShoeGrid
@@ -640,7 +678,7 @@ export function App() {
       <AuthenticitySection />
 
       {/* ===================== FOOTER ===================== */}
-      <Footer onSizeGuideOpen={() => setIsSizeGuideOpen(true)} />
+      <Footer onSizeGuideOpen={() => setIsSizeGuideOpen(true)} onAdminOpen={() => setIsAdminOpen(true)} />
 
       {/* ===================== MODALS & DRAWERS ===================== */}
       <ShoeDetailModal
@@ -649,7 +687,7 @@ export function App() {
         onClose={closeShoeDetail}
         onAddToBag={handleAddToBagFromModal}
         onOpenSizeGuide={() => setIsSizeGuideOpen(true)}
-        getRelatedShoes={getRelatedShoes}
+        getRelatedShoes={(s) => getRelatedShoes(s, allShoes)}
         onSelectRelatedShoe={openShoeDetail}
       />
 
@@ -669,7 +707,7 @@ export function App() {
         subtotal={bagSubtotal}
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
-        onOrderComplete={handleOrderComplete}
+        onOrderComplete={(orderId, order) => handleOrderComplete(orderId, order)}
       />
 
       <OrdersAndSavedDrawer
@@ -679,7 +717,6 @@ export function App() {
         onMoveToBag={handleMoveToBagFromSaved}
         onRemoveFromSaved={handleRemoveFromSaved}
         onReorderOrder={(order) => {
-          // Reorder logic: add all items from order to bag
           order.items.forEach((item) => {
             setBagItems((prev) => {
               const matchIndex = findMatchingBagItem(prev, item.shoe, item.size);
@@ -701,6 +738,12 @@ export function App() {
         onClose={() => setIsSizeGuideOpen(false)}
       />
 
+      <AdminUploadModal
+        isOpen={isAdminOpen}
+        onClose={() => setIsAdminOpen(false)}
+        onShoePublished={handleShoePublished}
+      />
+
       {/* Toast notifications */}
       <AnimatePresence>
         {toasts.map((toast) => (
@@ -716,13 +759,14 @@ export function App() {
             <div className="bg-surface border rounded-2xl p-4 shadow-2xl backdrop-blur-xl flex items-center gap-3">
               <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
                 style={{
-                  backgroundColor: toast.type === 'bag' ? '#22c55e20' : toast.type === 'wishlist' ? '#f59e0b20' : '#3b82f620',
-                  borderColor: toast.type === 'bag' ? '#22c55e4d' : toast.type === 'wishlist' ? '#f59e0b4d' : '#3b82f64d',
+                  backgroundColor: toast.type === 'bag' ? '#22c55e20' : toast.type === 'wishlist' ? '#f59e0b20' : toast.type === 'order' ? '#3b82f620' : '#8b5cf620',
+                  borderColor: toast.type === 'bag' ? '#22c55e4d' : toast.type === 'wishlist' ? '#f59e0b4d' : toast.type === 'order' ? '#3b82f64d' : '#8b5cf64d',
                 }}
               >
                 {toast.type === 'bag' && <ShoppingBag className="w-5 h-5 text-emerald-400" />}
                 {toast.type === 'wishlist' && <Heart className="w-5 h-5 text-amber-400" />}
                 {toast.type === 'order' && <Package className="w-5 h-5 text-blue-400" />}
+                {toast.type === 'admin' && <Shield className="w-5 h-5 text-violet-400" />}
               </div>
               <p className="text-sm font-medium text-white flex-1">{toast.message}</p>
               <button

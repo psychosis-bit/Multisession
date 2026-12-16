@@ -582,7 +582,7 @@ export function CheckoutModal({
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => onOrderComplete(order.id)}
+                    onClick={() => onOrderComplete(order.id, order)}
                     className="w-full py-4 rounded-xl bg-emerald-500 text-ink-900 font-semibold text-sm uppercase tracking-wider shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:shadow-[0_0_30px_rgba(16,185,129,0.5)] transition-all"
                   >
                     View Order History
