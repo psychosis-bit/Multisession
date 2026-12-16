@@ -6,6 +6,8 @@ export interface ShoeGridProps {
   shoes: ShoeItem[];
   onAddToBag: (shoe: ShoeItem) => void;
   onViewDetail?: (shoe: ShoeItem) => void;
+  wishlistItems?: ShoeItem[];
+  onToggleWishlist?: (shoe: ShoeItem) => void;
 }
 
 const CARD_VARIANTS = {
@@ -14,7 +16,7 @@ const CARD_VARIANTS = {
   exit: { opacity: 0, y: -20, scale: 0.95 },
 };
 
-export function ShoeGrid({ shoes, onAddToBag, onViewDetail }: ShoeGridProps) {
+export function ShoeGrid({ shoes, onAddToBag, onViewDetail, wishlistItems = [], onToggleWishlist }: ShoeGridProps) {
   return (
     <section className="w-full max-w-7xl mx-auto px-4 py-12">
       <AnimatePresence mode="popLayout">
@@ -37,6 +39,8 @@ export function ShoeGrid({ shoes, onAddToBag, onViewDetail }: ShoeGridProps) {
                   shoe={shoe}
                   onAddToBag={onAddToBag}
                   onViewDetail={onViewDetail}
+                  isWishlisted={wishlistItems.some((s) => s.id === shoe.id)}
+                  onToggleWishlist={onToggleWishlist}
                 />
               </motion.div>
             ))}

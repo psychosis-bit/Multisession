@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Eye, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, Plus, ShieldCheck, Heart } from 'lucide-react';
 import { ShoeItem } from '@/types/shoe';
 
 export interface ShoeCardProps {
   shoe: ShoeItem;
   onAddToBag: (shoe: ShoeItem) => void;
   onViewDetail?: (shoe: ShoeItem) => void;
+  isWishlisted?: boolean;
+  onToggleWishlist?: (shoe: ShoeItem) => void;
 }
 
 const BADGE_CONFIG: Record<string, { label: string; color: string }> = {
@@ -16,7 +18,13 @@ const BADGE_CONFIG: Record<string, { label: string; color: string }> = {
   'NEW DROP': { label: 'NEW DROP', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10' },
 };
 
-export function ShoeCard({ shoe, onAddToBag, onViewDetail }: ShoeCardProps) {
+export function ShoeCard({
+  shoe,
+  onAddToBag,
+  onViewDetail,
+  isWishlisted = false,
+  onToggleWishlist,
+}: ShoeCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const isReducedMotion = useReducedMotion();
   const [hovered, setHovered] = useState(false);
@@ -134,6 +142,28 @@ export function ShoeCard({ shoe, onAddToBag, onViewDetail }: ShoeCardProps) {
               <span>{badge.label}</span>
             </motion.div>
           )}
+
+          {/* Wishlist heart button (top-right) */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWishlist?.(shoe);
+            }}
+            className={`absolute top-4 right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+              isWishlisted
+                ? 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.35)]'
+                : 'bg-white/10 border border-white/20 text-white hover:bg-white/20'
+            }`}
+            aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+          >
+            <Heart
+              className={`w-5 h-5 transition-colors ${
+                isWishlisted ? 'text-ink-900' : 'text-white/90'
+              }`}
+            />
+          </motion.button>
 
           {/* Quick-inspect + view detail overlay (appears on hover) */}
           <motion.div

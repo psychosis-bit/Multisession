@@ -22,6 +22,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Full-grain leather', 'Synthetic leather', 'Rubber outsole', 'Air-Sole unit'],
     story: 'The shoe that started it all. Designed by Peter Moore, the Air Jordan 1 "Chicago" debuted in 1985 and was famously banned by the NBA for violating uniform policy. Michael Jordan wore them anyway, launching a legacy that changed sneaker culture forever.',
     badge: 'GRAIL',
+    sku: 'NIKE-AJ1-CHI-85',
+    fitNote: 'True to size',
   },
   {
     id: 'nike-dunk-low-panda',
@@ -37,6 +39,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Leather upper', 'Synthetic leather', 'Rubber cupsole', 'Foam midsole'],
     story: 'The "Panda" Dunk Low became an instant modern classic with its clean black-and-white blocking. Originally a 1985 basketball shoe, the Dunk found new life in skate culture before this 2021 release sparked a global frenzy, proving minimal contrast never goes out of style.',
     badge: 'NEW DROP',
+    sku: 'NIKE-DL-PAN-21',
+    fitNote: 'Runs half size small',
   },
   {
     id: 'nike-air-max-95-neon',
@@ -52,6 +56,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Mesh upper', 'Synthetic overlays', 'Visible Air unit', 'Rubber waffle outsole'],
     story: "Sergio Lozano's masterpiece, inspired by human anatomy — ribs, spine, muscles. The gradient upper and first-ever forefoot Air unit made the Air Max 95 a technical marvel. The 'Neon' volt accents became synonymous with 90s running innovation and London grime culture.",
     badge: 'GRAIL',
+    sku: 'NIKE-AM95-NEO-95',
+    fitNote: 'True to size',
   },
 
   // Adidas
@@ -69,6 +75,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Premium nubuck', 'Leather lining', 'Rubber gum outsole', 'Gold foil branding', 'Embossed heel tab'],
     story: 'A luxury reimagining by nclgallery — "Sonntag" (Sunday) elevates the Samba with buttery nubuck, gold foil details, and artisanal construction. Limited production, individually numbered. Where heritage meets high fashion.',
     badge: 'LIMITED',
+    sku: 'ADID-SAM-SON-23',
+    fitNote: 'Runs half size large',
   },
   {
     id: 'adidas-samba-og-white-black',
@@ -84,6 +92,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Leather upper', 'Suede T-toe overlay', 'Rubber gum outsole', 'Textile lining', 'EVA midsole'],
     story: 'Originally designed for frozen football pitches, the Samba\'s gum sole and suede toe became a terrace staple in 80s UK football culture. The white/black OG colorway is the purest expression of Adidas\' longest-running model.',
     badge: 'ARCHIVE',
+    sku: 'ADID-SAM-OG-WB-50',
+    fitNote: 'Runs half size large',
   },
   {
     id: 'adidas-samba-og-core-black',
@@ -99,6 +109,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Leather upper', 'Suede T-toe overlay', 'Rubber gum outsole', 'Textile lining', 'EVA midsole'],
     story: 'The Samba in stealth mode. All-black leather with a white gum sole contrast — equally at home in the creative studio or the evening bar. A testament to how a 1950s indoor football shoe became a perennial style essential.',
     badge: 'ARCHIVE',
+    sku: 'ADID-SAM-OG-CB-50',
+    fitNote: 'Runs half size large',
   },
   {
     id: 'adidas-superstar-originals',
@@ -114,6 +126,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Full-grain leather upper', 'Rubber shell toe', 'Leather lining', 'Rubber cupsole', 'Herringbone pattern'],
     story: 'The shell toe that conquered basketball, then hip-hop. Run-DMC made it legendary — unlaced, tongues out, worn on stage at Madison Square Garden. Over 50 years later, the Superstar remains Adidas\' most recognizable silhouette.',
     badge: 'ARCHIVE',
+    sku: 'ADID-SST-OG-WB-69',
+    fitNote: 'Runs half size small',
   },
   {
     id: 'adidas-micropacer-grey',
@@ -129,6 +143,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Nylon mesh', 'Synthetic suede', 'Rubber outsole', 'EVA midsole', 'Velcro flap closure'],
     story: 'The future, circa 1984. The Micropacer featured a detachable digital computer module tracking pace, distance, and calories — the original smart shoe. Its metallic grey upper and Velcro flap screamed space age. A retro-tech icon reborn.',
     badge: 'ARCHIVE',
+    sku: 'ADID-MCP-GRY-84',
+    fitNote: 'True to size',
   },
   {
     id: 'adidas-campus-00s-core-black',
@@ -144,6 +160,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Premium suede upper', 'Leather lining', 'Rubber outsole', 'OrthoLite sockliner', 'Metal eyelets'],
     story: 'The 2000s refresh of the 70s basketball classic — bulked up tongue, wider profile, premium suede. Embraced by skaters and fashion alike, the Campus 00s in core black is a stealth staple with a chunkier, more substantial presence.',
     badge: 'NEW DROP',
+    sku: 'ADID-CAM-00S-CB-00',
+    fitNote: 'True to size',
   },
 
   // Other Brands
@@ -161,6 +179,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Patent leather', 'Leather overlays', 'Rubber outsole', 'Sta logo embroidery', 'Carbon fiber shank'],
     story: 'Nigo in Tokyo flipped the Air Force 1 into a Japanese streetwear status symbol. The Bapesta\'s shooting star logo, patent leather shine, and limited drops created a cult following. Worn by Pharrell, Kanye, and every hypebeast since.',
     badge: 'GRAIL',
+    sku: 'BAPE-BAP-BW-01',
+    fitNote: 'True to size',
   },
   {
     id: 'asics-gel-kyano-6-og',
@@ -176,6 +196,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Mesh upper', 'Synthetic leather overlays', 'GEL cushioning', 'DuoMax support system', 'Rubber outsole'],
     story: "Toshikazu Kayano's sixth stability masterpiece. The visible GEL units, sculpted midsole, and structural overlays defined late-90s performance running. Its aggressive lines and technical aesthetic have aged into a retro-futuristic grail for archive hunters.",
     badge: 'ARCHIVE',
+    sku: 'ASIC-KY6-OG-99',
+    fitNote: 'Runs half size small',
   },
   {
     id: 'converse-chuck-70-black',
@@ -191,6 +213,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Canvas upper', 'Rubber toe cap', 'Vulcanized rubber sole', 'OrthoLite cushioning', 'Cotton laces'],
     story: 'The Chuck 70 resurrects the 1970s Chuck Taylor spec — thicker canvas, higher rubber foxing, better cushioning. In all-black, it strips the icon to its essence: timeless, versatile, and ready for whatever you throw at it.',
     badge: 'ARCHIVE',
+    sku: 'CONV-C70-BLK-15',
+    fitNote: 'Runs half size large',
   },
   {
     id: 'custom-hand-painted-dunk-low',
@@ -206,6 +230,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Hand-painted leather', 'Angelus leather paint', 'Acrylic finisher', 'Leather lining', 'Rubber cupsole'],
     story: 'One of one. Each pair hand-painted by a master customizer, transforming the Dunk canvas into wearable art. No two pairs alike — brushstrokes, color blends, and detailing make this a collectible sculpture as much as a sneaker.',
     badge: 'GRAIL',
+    sku: 'NIKE-DL-CST-23',
+    fitNote: 'Runs half size small',
   },
   {
     id: 'dc-x-slayer-court-graffik',
@@ -221,6 +247,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Suede upper', 'Leather overlays', 'Rubber pill pattern outsole', 'Foam midsole', 'Metal eyelets'],
     story: 'A brutal fusion of skate heritage and thrash metal legacy. DC teamed with Slayer for a Court Graffik draped in blood-red accents, pentagram details, and band insignia. Limited to die-hard fans of both worlds — where the pit meets the plaza.',
     badge: 'LIMITED',
+    sku: 'DC-CG-SLY-22',
+    fitNote: 'True to size',
   },
   {
     id: 'dc-court-graffik',
@@ -236,6 +264,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Leather upper', 'Suede overlays', 'Rubber pill pattern outsole', 'EVA midsole', 'Padded tongue'],
     story: 'The definitive early-2000s skate shoe. Bulky, padded, and built for impact — the Court Graffik was everywhere from skate parks to Warped Tour. Its pill-pattern tread and triple-stitched construction made it a workhorse for a generation of skaters.',
     badge: 'ARCHIVE',
+    sku: 'DC-CG-BW-00',
+    fitNote: 'True to size',
   },
   {
     id: 'fubu-high-top-black-white',
@@ -251,6 +281,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Leather upper', 'Synthetic overlays', 'Rubber outsole', 'Padded collar', 'Ankle strap'],
     story: 'For Us, By Us. FUBU\'s chunky high-top embodied late-90s hip-hop fashion — oversized, logo-heavy, unapologetic. Worn in music videos and on city blocks, it represented a cultural moment where streetwear claimed its place in the mainstream.',
     badge: 'ARCHIVE',
+    sku: 'FUBU-HT-BW-99',
+    fitNote: 'Runs half size large',
   },
   {
     id: 'new-balance-990v6-grey',
@@ -266,6 +298,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Pigskin suede', 'Mesh upper', 'ENCAP midsole', 'Rubber outsole', 'ABZORB cushioning'],
     story: 'The sixth iteration of New Balance\'s flagship "Made in USA" runner. Refined with a sleeker profile, updated ENCAP midsole, and the signature grey palette that defined dad-shoe aesthetics. A testament to domestic manufacturing and incremental perfection.',
     badge: 'NEW DROP',
+    sku: 'NB-990V6-GRY-22',
+    fitNote: 'True to size',
   },
   {
     id: 'puma-speedcat-og-black-white',
@@ -281,6 +315,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Suede upper', 'Leather overlays', 'Rubber outsole', 'EVA midsole'],
     story: 'Born from motorsport heritage, the Speedcat OG was designed for Formula 1 drivers needing pedal feel and fire resistance. Its low-profile silhouette and suede construction made it a streetwear icon in the early 2000s, bridging racing function and urban style.',
     badge: 'ARCHIVE',
+    sku: 'PUMA-SC-BW-98',
+    fitNote: 'Runs half size small',
   },
   {
     id: 'salomon-xt-6-phantom',
@@ -296,6 +332,8 @@ export const SHOES: ShoeItem[] = [
     materials: ['Anti-debris mesh', 'Synthetic overlays', 'EnergyCell midsole', 'Contagrip outsole', 'Quicklace system', 'SensiFit construction'],
     story: 'Built for ultra-distance trails, adopted by the fashion crowd. The XT-6\'s aggressive lug pattern, downhill chassis, and seamless SensiFit upper make it a technical marvel. "Phantom" monochrome styling bridges mountain utility and urban minimalism.',
     badge: 'NEW DROP',
+    sku: 'SAL-XT6-PHA-13',
+    fitNote: 'True to size',
   },
 ];
 
@@ -308,3 +346,21 @@ export const BRANDS: string[] = Array.from(new Set(SHOES.map((s) => s.brand))).s
  * Category list for filtering (matches ShoeCategory type exactly).
  */
 export const CATEGORIES: ShoeCategory[] = ['Sneakers', 'Runners', 'Boots', 'Luxury', 'Archive'];
+
+/**
+ * Returns related shoes matching the same brand or category, excluding the current shoe.
+ * Prioritizes same-brand matches first, then same-category matches.
+ */
+export function getRelatedShoes(currentShoe: ShoeItem, limit = 3): ShoeItem[] {
+  const sameBrand = SHOES.filter(
+    (shoe) => shoe.brand === currentShoe.brand && shoe.id !== currentShoe.id
+  );
+  const sameCategory = SHOES.filter(
+    (shoe) =>
+      shoe.category === currentShoe.category &&
+      shoe.brand !== currentShoe.brand &&
+      shoe.id !== currentShoe.id
+  );
+  const combined = [...sameBrand, ...sameCategory];
+  return combined.slice(0, limit);
+}

@@ -1,5 +1,7 @@
 export type ShoeCategory = 'Sneakers' | 'Runners' | 'Boots' | 'Luxury' | 'Archive';
 
+export type FitNote = 'True to size' | 'Runs half size small' | 'Runs half size large';
+
 export interface ShoeItem {
   id: string;
   brand: string;
@@ -14,6 +16,8 @@ export interface ShoeItem {
   materials: string[];
   story: string;
   badge?: 'GRAIL' | 'LIMITED' | 'ARCHIVE' | 'NEW DROP';
+  sku?: string; // stock-keeping unit, e.g. "DJ6188-100"
+  fitNote?: FitNote; // fit guidance
 }
 
 export interface BagItem {

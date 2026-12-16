@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { motion, useScroll, useMotionValue, useTransform } from 'framer-motion';
-import { Sparkles, ShoppingBag } from 'lucide-react';
+import { motion, useScroll, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
+import { Sparkles, ShoppingBag, Heart, Package, Ruler, ArrowRight } from 'lucide-react';
 import {
   fadeInUp,
   heroTitle,
@@ -18,7 +18,11 @@ import { ShoeGrid } from '@/components/catalog/ShoeGrid';
 import { SpotlightBanner } from '@/components/catalog/SpotlightBanner';
 import { ShoeDetailModal } from '@/components/modal/ShoeDetailModal';
 import { VaultBagDrawer } from '@/components/bag/VaultBagDrawer';
+import { OrdersAndSavedDrawer } from '@/components/bag/OrdersAndSavedDrawer';
 import { CheckoutModal } from '@/components/checkout/CheckoutModal';
+import { SizeGuideModal } from '@/components/modal/SizeGuideModal';
+import { AuthenticitySection } from '@/components/layout/AuthenticitySection';
+import { Footer } from '@/components/layout/Footer';
 
 // ============================================
 // Types & Constants
@@ -29,6 +33,12 @@ interface FilterState {
   category: ShoeCategory | 'ALL';
   query: string;
   sort: string;
+}
+
+interface ToastItem {
+  id: number;
+  message: string;
+  type: 'bag' | 'wishlist' | 'order';
 }
 
 // ============================================
@@ -70,7 +80,6 @@ function loadBagFromStorage(): BagItem[] {
     const stored = localStorage.getItem('vault-bag');
     if (!stored) return [];
     const parsed = JSON.parse(stored);
-    // Validate parsed data structure
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item): item is BagItem => {
       return (
@@ -85,9 +94,32 @@ function loadBagFromStorage(): BagItem[] {
       );
     });
   } catch {
-    // Ignore parse errors, return empty array
     return [];
   }
+}
+
+function loadWishlistFromStorage(): ShoeItem[] {
+  try {
+    const stored = localStorage.getItem('vault_wishlist');
+    if (!stored) return [];
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is ShoeItem => {
+      return (
+        item &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        typeof item.brand === 'string' &&
+        typeof item.model === 'string'
+      );
+    });
+  } catch {
+    return [];
+  }
+}
+
+function saveWishlistToStorage(items: ShoeItem[]): void {
+  localStorage.setItem('vault_wishlist', JSON.stringify(items));
 }
 
 function saveBagToStorage(items: BagItem[]): void {
@@ -100,6 +132,13 @@ function findMatchingBagItem(items: BagItem[], shoe: ShoeItem, size: string): nu
 
 function calculateSubtotal(items: BagItem[]): number {
   return items.reduce((sum, item) => sum + item.shoe.price * item.quantity, 0);
+}
+
+function getRelatedShoes(currentShoe: ShoeItem | null | undefined): ShoeItem[] {
+  if (!currentShoe) return [];
+  return SHOES.filter(
+    (s) => s.id !== currentShoe.id && (s.brand === currentShoe.brand || s.category === currentShoe.category)
+  ).slice(0, 4);
 }
 
 // ============================================
@@ -149,7 +188,6 @@ export function App() {
 
   const handleFilterChange = useCallback((newFilters: FilterState) => {
     setFilters(newFilters);
-    // Scroll to catalog section
     const catalogSection = document.getElementById('catalog');
     if (catalogSection) {
       catalogSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -171,13 +209,11 @@ export function App() {
   const [bagItems, setBagItems] = useState<BagItem[]>(() => loadBagFromStorage());
   const [isBagOpen, setIsBagOpen] = useState(false);
 
-  // Persist bag to localStorage
   useEffect(() => {
     saveBagToStorage(bagItems);
   }, [bagItems]);
 
   const handleAddToBagFromCard = useCallback((shoe: ShoeItem) => {
-    // For card add-to-bag, use first available size
     const size = shoe.sizes[0];
     setBagItems((prev) => {
       const matchIndex = findMatchingBagItem(prev, shoe, size);
@@ -189,6 +225,7 @@ export function App() {
       return [...prev, { shoe, size, quantity: 1 }];
     });
     setIsBagOpen(true);
+    showToast('bag', `Added ${shoe.model} to vault bag`);
   }, []);
 
   const handleAddToBagFromModal = useCallback((shoe: ShoeItem, size: string) => {
@@ -203,6 +240,7 @@ export function App() {
     });
     setIsBagOpen(true);
     closeShoeDetail();
+    showToast('bag', `Added ${shoe.model} (${size}) to vault bag`);
   }, [closeShoeDetail]);
 
   const handleRemoveFromBag = useCallback((item: BagItem) => {
@@ -221,31 +259,79 @@ export function App() {
     );
   }, []);
 
+  // --- Wishlist State ---
+  const [wishlistItems, setWishlistItems] = useState<ShoeItem[]>(() => loadWishlistFromStorage());
+
+  useEffect(() => {
+    saveWishlistToStorage(wishlistItems);
+  }, [wishlistItems]);
+
+  const handleToggleWishlist = useCallback((shoe: ShoeItem) => {
+    setWishlistItems((prev) => {
+      const exists = prev.find((s) => s.id === shoe.id);
+      if (exists) {
+        showToast('wishlist', `Removed ${shoe.model} from saved pairs`);
+        return prev.filter((s) => s.id !== shoe.id);
+      }
+      showToast('wishlist', `Saved ${shoe.model} to wishlist`);
+      return [...prev, shoe];
+    });
+  }, []);
+
+  const handleMoveToBagFromSaved = useCallback((shoe: ShoeItem) => {
+    const size = shoe.sizes[0];
+    setBagItems((prev) => {
+      const matchIndex = findMatchingBagItem(prev, shoe, size);
+      if (matchIndex >= 0) {
+        const updated = [...prev];
+        updated[matchIndex] = { ...updated[matchIndex], quantity: updated[matchIndex].quantity + 1 };
+        return updated;
+      }
+      return [...prev, { shoe, size, quantity: 1 }];
+    });
+    setWishlistItems((prev) => prev.filter((s) => s.id !== shoe.id));
+    setIsBagOpen(true);
+    showToast('bag', `Moved ${shoe.model} from saved to vault bag`);
+  }, []);
+
+  const handleRemoveFromSaved = useCallback((shoe: ShoeItem) => {
+    setWishlistItems((prev) => prev.filter((s) => s.id !== shoe.id));
+    showToast('wishlist', `Removed ${shoe.model} from saved pairs`);
+  }, []);
+
   // --- Checkout State ---
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
 
   const handleReserveOrder = useCallback(() => {
-    // Open checkout modal instead of directly reserving
     setIsBagOpen(false);
     setIsCheckoutOpen(true);
   }, []);
 
   const handleOrderComplete = useCallback((orderId: string) => {
-    // Clear the active bag in localStorage
     setBagItems([]);
-    // Save completed order ID for confirmation toast
     setLastOrderId(orderId);
-    // Close checkout modal
     setIsCheckoutOpen(false);
-    // Clear order ID after a delay
+    showToast('order', `Order ${orderId} confirmed!`);
     setTimeout(() => setLastOrderId(null), 5000);
+  }, []);
+
+  // --- UI State ---
+  const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
+  const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const showToast = useCallback((type: ToastItem['type'], message: string) => {
+    const id = Date.now();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
   }, []);
 
   // --- Derived State ---
   const filteredShoes = useMemo(() => applyFilters(SHOES, filters), [SHOES, filters]);
 
-  // Spotlight shoe: pick a GRAIL shoe, fallback to first shoe
   const spotlightShoe = useMemo(() => {
     const grail = SHOES.find((s) => s.badge === 'GRAIL');
     return grail || SHOES[0];
@@ -253,12 +339,88 @@ export function App() {
 
   const bagItemCount = useMemo(() => bagItems.reduce((sum, item) => sum + item.quantity, 0), [bagItems]);
   const bagSubtotal = useMemo(() => calculateSubtotal(bagItems), [bagItems]);
+  const wishlistCount = wishlistItems.length;
 
   // --- Render ---
   return (
     <div className="min-h-screen bg-ink-900 text-white overflow-x-hidden">
+      {/* ===================== NAVBAR ===================== */}
+      <nav className="fixed top-0 left-0 right-0 z-40 bg-ink-900/80 backdrop-blur-xl border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 lg:h-20">
+            {/* Logo */}
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center">
+                <ArrowRight className="w-4 h-4 text-ink-900" />
+              </div>
+              <span className="text-xl font-bold tracking-tighter text-white uppercase">Vault Archive</span>
+            </div>
+
+            {/* Desktop Nav Actions */}
+            <div className="hidden lg:flex items-center gap-6">
+              <a href="#catalog" className="text-sm text-muted hover:text-white transition-colors">Catalog</a>
+              <a href="#spotlight" className="text-sm text-muted hover:text-white transition-colors">Spotlight</a>
+              <a href="#authenticity" className="text-sm text-muted hover:text-white transition-colors">Authenticity</a>
+              
+              {/* Saved Pairs */}
+              <button
+                onClick={() => setIsOrdersDrawerOpen(true)}
+                className="relative flex items-center gap-2 text-sm text-muted hover:text-white transition-colors"
+              >
+                <Heart className="w-5 h-5" />
+                <span>Saved</span>
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-1 -right-5 w-5 h-5 rounded-full bg-emerald-500 text-[10px] font-bold flex items-center justify-center">
+                    {wishlistCount > 99 ? '99+' : wishlistCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Order History */}
+              <button
+                onClick={() => setIsOrdersDrawerOpen(true)}
+                className="relative flex items-center gap-2 text-sm text-muted hover:text-white transition-colors"
+              >
+                <Package className="w-5 h-5" />
+                <span>Orders</span>
+              </button>
+
+              {/* Size Guide */}
+              <button
+                onClick={() => setIsSizeGuideOpen(true)}
+                className="relative flex items-center gap-2 text-sm text-muted hover:text-white transition-colors"
+              >
+                <Ruler className="w-5 h-5" />
+                <span>Size Guide</span>
+              </button>
+
+              {/* Vault Bag */}
+              <button
+                onClick={() => setIsBagOpen(true)}
+                className="relative flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-semibold text-sm uppercase tracking-wider hover:bg-white/10 hover:border-white/30 transition-all"
+              >
+                <ShoppingBag className="w-5 h-5" />
+                <span>Bag</span>
+                {bagItemCount > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-red-500 text-[10px] font-bold flex items-center justify-center">
+                    {bagItemCount > 99 ? '99+' : bagItemCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <div className="lg:hidden">
+              <button className="text-white" onClick={() => setIsBagOpen(true)}>
+                <ShoppingBag className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
       {/* ===================== HERO SECTION ===================== */}
-      <section className="relative min-h-screen w-full flex items-center justify-center">
+      <section className="relative min-h-screen w-full flex items-center justify-center pt-16 lg:pt-20">
         {/* Ambient background layers */}
         <div className="absolute inset-0 -z-20">
           <motion.div
@@ -344,7 +506,7 @@ export function App() {
           {/* CTA Buttons */}
           <motion.div
             variants={heroCTA}
-            className="mt-12 flex flex-col sm:flex_row items-center justify-center gap-4"
+            className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4"
           >
             <motion.button
               whileHover={hoverLift}
@@ -468,58 +630,17 @@ export function App() {
             shoes={filteredShoes}
             onAddToBag={handleAddToBagFromCard}
             onViewDetail={openShoeDetail}
+            wishlistItems={wishlistItems}
+            onToggleWishlist={handleToggleWishlist}
           />
         </div>
       </section>
 
+      {/* ===================== AUTHENTICITY SECTION ===================== */}
+      <AuthenticitySection />
+
       {/* ===================== FOOTER ===================== */}
-      <footer className="relative w-full px-4 py-16 border-t border-white/10">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
-            <div className="md:col-span-2">
-              <h3 className="text-2xl md:text-4xl font-bold tracking-tighter text-white mb-4">
-                Footwear Archive
-              </h3>
-              <p className="text-muted max-w-md">
-                The definitive multi-brand sneaker and luxury footwear archive. Visual-first,
-                motion-heavy, built for collectors.
-              </p>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold tracking-widest text-white/70 uppercase mb-4">NAVIGATE</h4>
-              <ul className="space-y-2 text-sm text-muted">
-                <li><a href="#catalog" className="hover:text-white transition-colors">Archive Catalog</a></li>
-                <li><a href="#spotlight" className="hover:text-white transition-colors">Spotlight Features</a></li>
-                <li><button onClick={() => setIsBagOpen(true)} className="hover:text-white transition-colors text-left w-full">Vault Bag</button></li>
-                <li><a href="#" className="hover:text-white transition-colors">About the Vault</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold tracking-widest text-white/70 uppercase mb-4">BRANDS</h4>
-              <ul className="space-y-2 text-sm text-muted">
-                {BRANDS.slice(0, 8).map((brand) => (
-                  <li key={brand}>
-                    <button
-                      onClick={() => handleFilterChange({ ...filters, brand })}
-                      className="hover:text-white transition-colors text-left w-full"
-                    >
-                      {brand}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted/60">© 2026 Footwear Archive. All rights reserved.</p>
-            <div className="flex items-center gap-6">
-              <a href="#" className="text-muted/60 hover:text-white transition-colors">Privacy</a>
-              <a href="#" className="text-muted/60 hover:text-white transition-colors">Terms</a>
-              <a href="#" className="text-muted/60 hover:text-white transition-colors">Contact</a>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Footer onSizeGuideOpen={() => setIsSizeGuideOpen(true)} />
 
       {/* ===================== MODALS & DRAWERS ===================== */}
       <ShoeDetailModal
@@ -527,6 +648,9 @@ export function App() {
         isOpen={!!selectedShoe}
         onClose={closeShoeDetail}
         onAddToBag={handleAddToBagFromModal}
+        onOpenSizeGuide={() => setIsSizeGuideOpen(true)}
+        getRelatedShoes={getRelatedShoes}
+        onSelectRelatedShoe={openShoeDetail}
       />
 
       {isBagOpen && (
@@ -547,6 +671,73 @@ export function App() {
         onClose={() => setIsCheckoutOpen(false)}
         onOrderComplete={handleOrderComplete}
       />
+
+      <OrdersAndSavedDrawer
+        isOpen={isOrdersDrawerOpen}
+        onClose={() => setIsOrdersDrawerOpen(false)}
+        savedItems={wishlistItems}
+        onMoveToBag={handleMoveToBagFromSaved}
+        onRemoveFromSaved={handleRemoveFromSaved}
+        onReorderOrder={(order) => {
+          // Reorder logic: add all items from order to bag
+          order.items.forEach((item) => {
+            setBagItems((prev) => {
+              const matchIndex = findMatchingBagItem(prev, item.shoe, item.size);
+              if (matchIndex >= 0) {
+                const updated = [...prev];
+                updated[matchIndex] = { ...updated[matchIndex], quantity: updated[matchIndex].quantity + item.quantity };
+                return updated;
+              }
+              return [...prev, { ...item, quantity: item.quantity }];
+            });
+          });
+          setIsBagOpen(true);
+          showToast('bag', `Reordered ${order.items.length} item(s) from ${order.id}`);
+        }}
+      />
+
+      <SizeGuideModal
+        isOpen={isSizeGuideOpen}
+        onClose={() => setIsSizeGuideOpen(false)}
+      />
+
+      {/* Toast notifications */}
+      <AnimatePresence>
+        {toasts.map((toast) => (
+          <motion.div
+            key={toast.id}
+            initial={{ opacity: 0, x: 50, scale: 0.95 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -50, scale: 0.95 }}
+            transition={{ type: 'spring', damping: 22, stiffness: 300 }}
+            className="fixed bottom-8 right-8 z-50 w-full max-w-md"
+            style={{ marginBottom: `${toasts.indexOf(toast) * 80}px` }}
+          >
+            <div className="bg-surface border rounded-2xl p-4 shadow-2xl backdrop-blur-xl flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                style={{
+                  backgroundColor: toast.type === 'bag' ? '#22c55e20' : toast.type === 'wishlist' ? '#f59e0b20' : '#3b82f620',
+                  borderColor: toast.type === 'bag' ? '#22c55e4d' : toast.type === 'wishlist' ? '#f59e0b4d' : '#3b82f64d',
+                }}
+              >
+                {toast.type === 'bag' && <ShoppingBag className="w-5 h-5 text-emerald-400" />}
+                {toast.type === 'wishlist' && <Heart className="w-5 h-5 text-amber-400" />}
+                {toast.type === 'order' && <Package className="w-5 h-5 text-blue-400" />}
+              </div>
+              <p className="text-sm font-medium text-white flex-1">{toast.message}</p>
+              <button
+                onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 text-white/50 hover:text-white hover:bg-white/10 transition-all flex items-center justify-center flex-shrink-0"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
 
       {/* Order confirmation toast */}
       {lastOrderId && (
@@ -707,12 +898,10 @@ interface BrandMarqueeProps {
 }
 
 function BrandMarquee({ brands, activeBrand, onBrandClick }: BrandMarqueeProps) {
-  // Duplicate brands for infinite marquee effect
   const duplicatedBrands = [...brands, ...brands];
 
   return (
     <div className="relative overflow-hidden">
-      {/* Gradient masks on sides */}
       <div className="absolute inset-y-0 left-0 w-32 bg-gradient-to-r from-ink-900 to-transparent pointer-events-none -z-10" />
       <div className="absolute inset-y-0 right-0 w-32 bg-gradient-to-l from-ink-900 to-transparent pointer-events-none -z-10" />
 

@@ -1,6 +1,15 @@
 import { useEffect, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, ShieldCheck, Truck, Zap, Plus } from 'lucide-react';
+import {
+  X,
+  ShieldCheck,
+  Truck,
+  Zap,
+  Plus,
+  Ruler,
+  ArrowRight,
+  Heart,
+} from 'lucide-react';
 import { ShoeItem } from '@/types/shoe';
 
 export interface ShoeDetailModalProps {
@@ -8,20 +17,33 @@ export interface ShoeDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddToBag: (shoe: ShoeItem, size: string) => void;
+  onOpenSizeGuide?: () => void;
+  getRelatedShoes?: (currentShoe: ShoeItem | null | undefined) => ShoeItem[];
+  onSelectRelatedShoe?: (shoe: ShoeItem) => void;
 }
 
-export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetailModalProps) {
+export function ShoeDetailModal({
+  shoe,
+  isOpen,
+  onClose,
+  onAddToBag,
+  onOpenSizeGuide,
+  getRelatedShoes,
+  onSelectRelatedShoe,
+}: ShoeDetailModalProps) {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [confirmed, setConfirmed] = useState(false);
+  const [currentShoe, setCurrentShoe] = useState<ShoeItem | null>(shoe ?? null);
 
   // Initialize selectedSize when shoe changes
   useEffect(() => {
-    if (shoe?.sizes?.length) {
-      setSelectedSize(shoe.sizes[0]);
-    }
+    if (!shoe?.sizes?.length) return;
+    const current = shoe;
+    setSelectedSize(current.sizes[0]);
+    setCurrentShoe(current);
   }, [shoe]);
 
-  const accent = shoe?.accentColor || '#ffffff';
+  const accent = currentShoe?.accentColor || '#ffffff';
 
   // Store previous overflow to restore correctly
   const prevOverflowRef = useRef<string>('');
@@ -43,13 +65,24 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
   }, [isOpen, onClose]);
 
   const handleAdd = () => {
-    if (!shoe || !selectedSize) return;
-    onAddToBag(shoe, selectedSize);
+    if (!currentShoe || !selectedSize) return;
+    onAddToBag(currentShoe, selectedSize);
     setConfirmed(true);
     setTimeout(() => setConfirmed(false), 2000);
   };
 
-  if (!isOpen || !shoe) return null;
+  const relatedShoes = getRelatedShoes ? getRelatedShoes(currentShoe) : [];
+
+  const switchToRelated = (s: ShoeItem) => {
+    setCurrentShoe(s);
+    setSelectedSize(s.sizes[0]);
+    setConfirmed(false);
+    onSelectRelatedShoe?.(s);
+  };
+
+  if (!isOpen || !currentShoe) return null;
+
+  const s = currentShoe;
 
   return (
     <AnimatePresence>
@@ -77,6 +110,19 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
             <X className="w-5 h-5" />
           </button>
 
+          {/* Wishlist heart (top-right of stage) */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+            className="absolute top-6 left-6 z-40 w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/20 text-white flex items-center justify-center hover:bg-white/20 transition-all"
+            aria-label="Bookmark shoe"
+          >
+            <Heart className="w-5 h-5" />
+          </motion.button>
+
           {/* Left: shoe stage with ambient glow */}
           <div className="w-full md:w-1/2 h-64 md:h-auto flex items-center justify-center p-8 relative overflow-hidden">
             <div
@@ -86,11 +132,12 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
                 opacity: 0.35,
               }}
             />
-            <img
-              src={shoe.image}
-              alt={`${shoe.brand} ${shoe.model} ${shoe.colorway}`}
+            <motion.img
+              src={s.image}
+              alt={`${s.brand} ${s.model} ${s.colorway}`}
               className="max-h-full max-w-full object-contain drop-shadow-2xl"
               loading="lazy"
+              transition={{ duration: 0.4 }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
           </div>
@@ -99,29 +146,47 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
           <div className="w-full md:w-1/2 p-8 md:p-12 overflow-y-auto">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-[10px] font-bold tracking-widest text-white uppercase border-b border-white pb-1">
-                {shoe.brand.toUpperCase()}
+                {s.brand.toUpperCase()}
               </span>
-              {shoe.badge && (
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeStyle(shoe.badge)}`}>
-                  {shoe.badge}
+              {s.sku && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white/50 border border-white/20">
+                  SKU: {s.sku}
+                </span>
+              )}
+              {s.badge && (
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeStyle(s.badge)}`}>
+                  {s.badge}
                 </span>
               )}
             </div>
             <h1 className="text-3xl md:text-5xl font-bold tracking-tighter text-white leading-tight mb-2">
-              {shoe.model}
+              {s.model}
             </h1>
-            <p className="text-muted text-sm mb-6">{shoe.colorway} • {shoe.releaseYear}</p>
+            <p className="text-muted text-sm mb-6">
+              {s.colorway} • {s.releaseYear}
+            </p>
+
+            {/* Fit note */}
+            {s.fitNote && (
+              <div className="mb-6 rounded-lg bg-white/5 border border-white/10 p-4 backdrop-blur">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="w-1 h-1 rounded-full" style={{ backgroundColor: accent }} />
+                  <span className="text-xs font-bold tracking-widest text-white uppercase">Fit note</span>
+                </div>
+                <p className="text-sm text-muted/80 leading-relaxed">{s.fitNote}</p>
+              </div>
+            )}
 
             <div className="mb-8">
               <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-3">Design Story</h3>
-              <p className="text-muted/80 leading-relaxed text-sm">{shoe.story}</p>
+              <p className="text-muted/80 leading-relaxed text-sm">{s.story}</p>
             </div>
 
             {/* Materials */}
             <div className="mb-8">
               <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-3">Materials</h3>
               <div className="flex flex-wrap gap-2">
-                {shoe.materials.map((m) => (
+                {s.materials.map((m) => (
                   <span
                     key={m}
                     className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-sm text-muted"
@@ -134,9 +199,23 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
 
             {/* Size selector grid */}
             <div className="mb-8">
-              <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-4">Select Size</h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase">Select Size</h3>
+                {onOpenSizeGuide && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenSizeGuide();
+                    }}
+                    className="flex items-center gap-1.5 text-xs font-medium text-white hover:text-white/80 transition-colors"
+                  >
+                    <Ruler className="w-3 h-3" />
+                    Size Guide
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-5 gap-3">
-                {shoe.sizes?.map((size) => {
+                {s.sizes.map((size) => {
                   const selected = selectedSize === size;
                   return (
                     <button
@@ -170,7 +249,7 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
 
             {/* Price + Add to bag */}
             <div className="flex items-center justify-between mb-6 pt-6 border-t border-white/10">
-              <span className="text-2xl font-bold text-white">${shoe.price}</span>
+              <span className="text-2xl font-bold text-white">${s.price}</span>
               <div className="flex items-center gap-2 text-xs text-muted">
                 <Truck className="w-3 h-3" />
                 <span>Free archive shipping</span>
@@ -200,6 +279,64 @@ export function ShoeDetailModal({ shoe, isOpen, onClose, onAddToBag }: ShoeDetai
                 </>
               )}
             </motion.button>
+
+            {/* Complete the Rotation */}
+            {relatedShoes.length > 0 && (
+              <div className="mt-10">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase">
+                    Complete the Rotation
+                  </h3>
+                  <span className="text-[10px] font-bold tracking-widest text-white/40 uppercase">
+                    {relatedShoes.length} styles
+                  </span>
+                </div>
+                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+                  {relatedShoes.map((rs) => {
+                    const isCurrent = rs.id === s.id;
+                    return (
+                      <motion.div
+                        key={rs.id}
+                        whileHover={{ scale: 1.05 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          switchToRelated(rs);
+                        }}
+                        className="flex-shrink-0 w-48 cursor-pointer group"
+                      >
+                        <div
+                          className={`rounded-2xl overflow-hidden border transition-all duration-300 ${
+                            isCurrent
+                              ? 'border-white/40 shadow-[0_0_0_2px_rgba(255,255,255,0.6)]'
+                              : 'border-white/10 hover:border-white/30'
+                          }`}
+                        >
+                          <img
+                            src={rs.image}
+                            alt={rs.model}
+                            className="w-48 h-32 object-cover bg-surface"
+                            loading="lazy"
+                          />
+                          <div className="p-3">
+                            <div className="text-[10px] font-bold tracking-wider text-white/50 uppercase mb-1">
+                              {rs.brand}
+                            </div>
+                            <div className="text-sm font-semibold text-white truncate">{rs.model}</div>
+                            <div className="text-xs text-white/50 mt-1">${rs.price}</div>
+                            {!isCurrent && (
+                              <div className="mt-3 flex items-center gap-1 text-[10px] font-bold text-emerald-400">
+                                <ArrowRight className="w-3 h-3" />
+                                <span>View details</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       </motion.div>
