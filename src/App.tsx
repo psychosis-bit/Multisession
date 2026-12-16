@@ -18,6 +18,7 @@ import { ShoeGrid } from '@/components/catalog/ShoeGrid';
 import { SpotlightBanner } from '@/components/catalog/SpotlightBanner';
 import { ShoeDetailModal } from '@/components/modal/ShoeDetailModal';
 import { VaultBagDrawer } from '@/components/bag/VaultBagDrawer';
+import { CheckoutModal } from '@/components/checkout/CheckoutModal';
 
 // ============================================
 // Types & Constants
@@ -95,6 +96,10 @@ function saveBagToStorage(items: BagItem[]): void {
 
 function findMatchingBagItem(items: BagItem[], shoe: ShoeItem, size: string): number {
   return items.findIndex((item) => item.shoe.id === shoe.id && item.size === size);
+}
+
+function calculateSubtotal(items: BagItem[]): number {
+  return items.reduce((sum, item) => sum + item.shoe.price * item.quantity, 0);
 }
 
 // ============================================
@@ -216,13 +221,26 @@ export function App() {
     );
   }, []);
 
+  // --- Checkout State ---
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+
   const handleReserveOrder = useCallback(() => {
-    // In a real app, this would trigger checkout flow
-    console.log('Reserve archive order:', bagItems);
+    // Open checkout modal instead of directly reserving
     setIsBagOpen(false);
-    // Clear bag after successful reservation
+    setIsCheckoutOpen(true);
+  }, []);
+
+  const handleOrderComplete = useCallback((orderId: string) => {
+    // Clear the active bag in localStorage
     setBagItems([]);
-  }, [bagItems]);
+    // Save completed order ID for confirmation toast
+    setLastOrderId(orderId);
+    // Close checkout modal
+    setIsCheckoutOpen(false);
+    // Clear order ID after a delay
+    setTimeout(() => setLastOrderId(null), 5000);
+  }, []);
 
   // --- Derived State ---
   const filteredShoes = useMemo(() => applyFilters(SHOES, filters), [SHOES, filters]);
@@ -234,6 +252,7 @@ export function App() {
   }, []);
 
   const bagItemCount = useMemo(() => bagItems.reduce((sum, item) => sum + item.quantity, 0), [bagItems]);
+  const bagSubtotal = useMemo(() => calculateSubtotal(bagItems), [bagItems]);
 
   // --- Render ---
   return (
@@ -325,7 +344,7 @@ export function App() {
           {/* CTA Buttons */}
           <motion.div
             variants={heroCTA}
-            className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4"
+            className="mt-12 flex flex-col sm:flex_row items-center justify-center gap-4"
           >
             <motion.button
               whileHover={hoverLift}
@@ -519,6 +538,51 @@ export function App() {
           onQuantityChange={handleQuantityChange}
           onReserve={handleReserveOrder}
         />
+      )}
+
+      <CheckoutModal
+        items={bagItems}
+        subtotal={bagSubtotal}
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        onOrderComplete={handleOrderComplete}
+      />
+
+      {/* Order confirmation toast */}
+      {lastOrderId && (
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -20, scale: 0.95 }}
+          transition={{ type: 'spring', damping: 22, stiffness: 300 }}
+          className="fixed bottom-8 right-8 z-50 w-full max-w-md"
+        >
+          <div className="bg-surface border border-emerald-500/30 rounded-2xl p-6 shadow-2xl backdrop-blur-xl flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+              <motion.span
+                animate={{ scale: [0, 1.2, 1] }}
+                className="text-emerald-400"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </motion.span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-white">Order Confirmed</p>
+              <p className="text-xs text-muted mt-0.5">Your archive order <span className="font-mono text-emerald-400">{lastOrderId}</span> has been placed.</p>
+            </div>
+            <button
+              onClick={() => setLastOrderId(null)}
+              className="w-8 h-8 rounded-full bg-white/5 border border-white/10 text-white/50 hover:text-white hover:bg-white/10 transition-all flex items-center justify-center flex-shrink-0"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </motion.div>
       )}
     </div>
   );

@@ -305,13 +305,6 @@ export const SHOES: ShoeItem[] = [
 export const BRANDS: string[] = Array.from(new Set(SHOES.map((s) => s.brand))).sort();
 
 /**
- * Category list for filtering.
+ * Category list for filtering (matches ShoeCategory type exactly).
  */
-export const CATEGORIES: { id: ShoeCategory | 'ALL'; label: string }[] = [
-  { id: 'ALL', label: 'ALL' },
-  { id: 'Sneakers', label: 'Sneakers' },
-  { id: 'Runners', label: 'Runners' },
-  { id: 'Boots', label: 'Boots' },
-  { id: 'Luxury', label: 'Luxury' },
-  { id: 'Archive', label: 'Archive' },
-];
+export const CATEGORIES: ShoeCategory[] = ['Sneakers', 'Runners', 'Boots', 'Luxury', 'Archive'];

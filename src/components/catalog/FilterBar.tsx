@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { Search, SlidersHorizontal, Menu } from 'lucide-react';
 import { ShoeItem, ShoeCategory } from '@/types/shoe';
+import Button from '@/components/ui/Button';
 
 export interface FilterBarProps {
   shoes: ShoeItem[];
@@ -24,7 +25,7 @@ const SORT_OPTIONS = [
   { id: 'price-asc', label: 'Price: Low-High' },
   { id: 'price-desc', label: 'Price: High-Low' },
   { id: 'newest', label: 'Newest' },
-];
+] as const;
 
 export function FilterBar({ shoes, onFilterChange }: FilterBarProps) {
   const [brand, setBrand] = useState<string>('ALL');
@@ -79,6 +80,8 @@ export function FilterBar({ shoes, onFilterChange }: FilterBarProps) {
                   key={b}
                   layoutId={`brand-pill-${b}`}
                   onClick={() => setBrand(b)}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-white text-ink-900 shadow-lg'
@@ -138,10 +141,10 @@ export function FilterBar({ shoes, onFilterChange }: FilterBarProps) {
             ))}
           </select>
 
-          <button type="submit" className="ml-2 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-ink-900 font-semibold text-xs uppercase tracking-wider hover:bg-white/90 transition-colors">
-            <SlidersHorizontal className="w-4 h-4" />
+          <Button type="submit" variant="primary" size="sm" className="ml-2">
+            <SlidersHorizontal className="w-4 h-4 mr-1" />
             <span>Apply</span>
-          </button>
+          </Button>
         </div>
 
         {/* Sliding brand indicator underline */}

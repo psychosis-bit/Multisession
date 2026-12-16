@@ -2,6 +2,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { AnimatePresence, motion, useSpring, useMotionValue, useTransform } from 'framer-motion';
 import { X, Trash2, Plus, Minus, CheckCircle, Mail, Clock } from 'lucide-react';
 import { BagItem } from '@/types/shoe';
+import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
 
 export interface VaultBagDrawerProps {
   items: BagItem[];
@@ -73,12 +75,9 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                 <p className="text-muted max-w-xs mx-auto mb-8">
                   Add sneakers from the archive to reserve them here.
                 </p>
-                <button
-                  onClick={onClose}
-                  className="px-6 py-3 rounded-xl bg-white text-ink-900 font-semibold text-sm uppercase tracking-wider hover:bg-white/90 transition-colors"
-                >
+                <Button variant="primary" size="md" onClick={onClose}>
                   Continue Browsing
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="space-y-4">
@@ -98,8 +97,9 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-[10px] font-bold tracking-wider text-white uppercase">{item.shoe.brand}</span>
-                        <span className="w-1 h-1 rounded-full bg-white/30" />
+                        <Badge variant={item.shoe.badge as any} className="text-[10px]">
+                          {item.shoe.brand}
+                        </Badge>
                         <span className="text-[10px] font-bold text-white/60 uppercase">{item.size}</span>
                       </div>
                       <h4 className="text-sm font-semibold text-white truncate">{item.shoe.model}</h4>
@@ -108,26 +108,35 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                     <div className="flex flex-col items-end gap-3">
                       <span className="text-sm font-bold text-white">${item.shoe.price * item.quantity}</span>
                       <div className="flex items-center gap-1.5">
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-7 h-7 p-0"
                           onClick={() => onQuantityChange(item, -1)}
                           disabled={item.quantity <= 1}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                          aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
-                        </button>
+                        </Button>
                         <span className="w-6 text-center text-xs font-mono text-white">{item.quantity}</span>
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-7 h-7 p-0"
                           onClick={() => onQuantityChange(item, 1)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all"
+                          aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-7 h-7 p-0 text-white/50 hover:text-red-400 hover:bg-red-400/10"
                           onClick={() => onRemove(item)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 text-white/50 hover:text-red-400 hover:bg-red-400/10 transition-all"
+                          aria-label="Remove item"
                         >
                           <Trash2 className="w-3 h-3" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </motion.div>
@@ -147,29 +156,26 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                 ${subtotal.toFixed(2)}
               </motion.span>
             </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
               onClick={handleReserve}
               disabled={items.length === 0}
-              className={`w-full py-4 rounded-xl font-semibold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg ${
-                reserved
-                  ? 'bg-emerald-500 text-ink-900 shadow-[0_0_30px_rgba(16,185,129,0.5)]'
-                  : 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)]'
-              }`}
+              loading={reserved}
             >
               {reserved ? (
                 <>
-                  <CheckCircle className="w-4 h-4" />
+                  <CheckCircle className="w-4 h-4 mr-2" />
                   <span>Order Reserved</span>
                 </>
               ) : (
                 <>
-                  <Clock className="w-4 h-4" />
+                  <Clock className="w-4 h-4 mr-2" />
                   <span>Reserve Archive Order</span>
                 </>
               )}
-            </motion.button>
+            </Button>
           </div>
         </motion.div>
       </motion.div>
