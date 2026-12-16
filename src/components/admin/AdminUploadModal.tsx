@@ -60,6 +60,7 @@ export function AdminUploadModal({
 }: AdminUploadModalProps) {
   const [authenticated, setAuthenticated] = useState<boolean>(isAdminAuthenticated());
   const [pin, setPin] = useState('');
+  const [adminPin, setAdminPin] = useState<string>('');
   const [pinError, setPinError] = useState(false);
   const [activeTab, setActiveTab] = useState<'form' | 'success'>('form');
 
@@ -93,6 +94,7 @@ export function AdminUploadModal({
       setError(null);
       setActiveTab('form');
       setPin('');
+      setAdminPin('');
       setPinError(false);
     }
   }, [isOpen]);
@@ -103,6 +105,7 @@ export function AdminUploadModal({
     if (pin === expectedPin) {
       setAuthenticated(true);
       setAdminAuthenticated(true);
+      setAdminPin(pin);
       setPinError(false);
       setPin('');
     } else {
@@ -113,6 +116,7 @@ export function AdminUploadModal({
   const handleLogout = () => {
     setAuthenticated(false);
     setAdminAuthenticated(false);
+    setAdminPin('');
     onClose();
   };
 
@@ -198,7 +202,7 @@ export function AdminUploadModal({
 
     try {
       // Step 1: Upload image
-      const imageUrl = await uploadShoeImage(imageFile!);
+      const imageUrl = await uploadShoeImage(imageFile!, adminPin);
 
       // Step 2: Build shoe item
       const newShoe: Omit<ShoeItem, 'id'> = {
@@ -222,7 +226,7 @@ export function AdminUploadModal({
       };
 
       // Step 3: Create listing
-      const created = await createShoeListing(newShoe);
+      const created = await createShoeListing(newShoe, adminPin);
 
       setUploadProgress({ loaded: 100, total: 100, percentage: 100 });
       setActiveTab('success');

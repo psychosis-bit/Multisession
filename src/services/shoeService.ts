@@ -1,24 +1,8 @@
-import { getSupabaseClient } from '@/lib/supabase';
 import type { ShoeItem, ShoeCategory } from '@/types/shoe';
 import { SHOES as LOCAL_SHOES, BRANDS as LOCAL_BRANDS, CATEGORIES } from '@/data/shoes';
 
-/**
- * Sanitizes a filename to kebab-case, preserving the extension.
- */
-export function sanitizeFilename(filename: string): string {
-  const ext = filename.split('.').pop()?.toLowerCase() || '';
-  const name = filename
-    .slice(0, -(ext.length + 1))
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .substring(0, 80);
-  return `${name}.${ext}`;
-}
+const API_BASE = '/api';
 
-/**
- * Maps a Supabase row to a ShoeItem.
- */
 function mapRowToShoe(row: Record<string, unknown>): ShoeItem {
   return {
     id: String(row.id),
@@ -40,123 +24,111 @@ function mapRowToShoe(row: Record<string, unknown>): ShoeItem {
 }
 
 /**
- * Fetches the catalog from Supabase 'shoes' table.
- * Falls back to local SHOES if Supabase is unconfigured, empty, or unreachable.
+ * Fetches the catalog from /api/shoes.
+ * Falls back to local SHOES if API is unreachable or returns empty.
  */
 export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
-  const client = getSupabaseClient();
-
-  if (!client) {
-    console.info('[shoeService] Supabase not configured — using local catalog');
-    return LOCAL_SHOES;
-  }
-
   try {
-    const { data, error } = await client
-      .from('shoes')
-      .select('*')
-      .order('release_year', { ascending: false });
+    const res = await fetch(`${API_BASE}/shoes`);
 
-    if (error) {
-      console.warn('[shoeService] Supabase query error, falling back to local:', error.message);
+    if (!res.ok) {
+      console.warn('[shoeService] API error, falling back to local:', res.status);
       return LOCAL_SHOES;
     }
 
+    const data = await res.json();
+
     if (!data || data.length === 0) {
-      console.info('[shoeService] Supabase returned empty catalog — using local catalog');
+      console.info('[shoeService] API returned empty catalog — using local catalog');
       return LOCAL_SHOES;
     }
 
     const shoes = data.map(mapRowToShoe);
-    console.info(`[shoeService] Loaded ${shoes.length} shoes from Supabase`);
+    console.info(`[shoeService] Loaded ${shoes.length} shoes from API`);
     return shoes;
   } catch (err) {
-    console.warn('[shoeService] Supabase unreachable, falling back to local:', err);
+    console.warn('[shoeService] API unreachable, falling back to local:', err);
     return LOCAL_SHOES;
   }
 }
 
 /**
- * Uploads a shoe image to the 'shoe-images' storage bucket.
+ * Uploads a shoe image to Vercel Blob via /api/upload.
  * Returns the public URL.
  */
-export async function uploadShoeImage(file: File): Promise<string> {
-  const client = getSupabaseClient();
+export async function uploadShoeImage(file: File, adminPin: string): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
 
-  if (!client) {
-    throw new Error('Supabase not configured — cannot upload image');
+  const res = await fetch(`${API_BASE}/upload`, {
+    method: 'POST',
+    headers: {
+      'x-admin-pin': adminPin,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Upload failed' }));
+    throw new Error(`Image upload failed: ${error.error}`);
   }
 
-  const sanitizedName = sanitizeFilename(file.name);
-  const path = `shoes/${Date.now()}-${sanitizedName}`;
-
-  const { error: uploadError } = await client.storage
-    .from('shoe-images')
-    .upload(path, file, {
-      cacheControl: '3600',
-      upsert: false,
-    });
-
-  if (uploadError) {
-    throw new Error(`Image upload failed: ${uploadError.message}`);
-  }
-
-  const { data } = client.storage.from('shoe-images').getPublicUrl(path);
-  return data.publicUrl;
+  const data = await res.json();
+  return data.url;
 }
 
 /**
- * Inserts a new sneaker row into Supabase 'shoes'.
+ * Inserts a new sneaker via /api/shoes (POST).
  * Returns the created ShoeItem.
  */
 export async function createShoeListing(
-  newShoe: Omit<ShoeItem, 'id'> & { id?: string }
+  newShoe: Omit<ShoeItem, 'id'> & { id?: string },
+  adminPin: string
 ): Promise<ShoeItem> {
-  const client = getSupabaseClient();
-
-  if (!client) {
-    throw new Error('Supabase not configured — cannot create shoe listing');
-  }
-
   const id = newShoe.id || `${newShoe.brand}-${newShoe.model}-${newShoe.colorway}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-  const row = {
+  const payload = {
     id,
     brand: newShoe.brand,
     model: newShoe.model,
     colorway: newShoe.colorway,
     category: newShoe.category,
-    release_year: newShoe.releaseYear,
+    releaseYear: newShoe.releaseYear,
     price: newShoe.price,
     image: newShoe.image,
-    accent_color: newShoe.accentColor,
+    accentColor: newShoe.accentColor,
     sizes: newShoe.sizes,
     materials: newShoe.materials,
     story: newShoe.story,
     badge: newShoe.badge,
     sku: newShoe.sku,
-    fit_note: newShoe.fitNote,
+    fitNote: newShoe.fitNote,
   };
 
-  const { data, error } = await client
-    .from('shoes')
-    .insert(row)
-    .select()
-    .single();
+  const res = await fetch(`${API_BASE}/shoes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-pin': adminPin,
+    },
+    body: JSON.stringify(payload),
+  });
 
-  if (error) {
-    throw new Error(`Failed to create shoe listing: ${error.message}`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Create failed' }));
+    throw new Error(`Failed to create shoe listing: ${error.error}`);
   }
 
-  return mapRowToShoe(data);
+  const created = await res.json();
+  return mapRowToShoe(created);
 }
 
 /**
- * Persists a completed checkout order to Supabase 'orders'.
- * Gracefully no-ops if Supabase is unconfigured or unreachable.
+ * Persists a completed checkout order to /api/orders.
+ * Gracefully no-ops if API is unreachable.
  */
 export async function saveOrderToSupabase(orderPayload: {
   items: Array<{ shoeId: string; size: string; quantity: number; price: number }>;
@@ -165,32 +137,23 @@ export async function saveOrderToSupabase(orderPayload: {
   customerName?: string;
   status?: string;
 }): Promise<{ success: boolean; orderId?: string; error?: string }> {
-  const client = getSupabaseClient();
-
-  if (!client) {
-    console.info('[shoeService] Supabase not configured — order not persisted to backend');
-    return { success: true };
-  }
-
   try {
-    const { data, error } = await client
-      .from('orders')
-      .insert({
-        items: orderPayload.items,
-        total: orderPayload.total,
-        customer_email: orderPayload.customerEmail,
-        customer_name: orderPayload.customerName,
-        status: orderPayload.status || 'completed',
-      })
-      .select('id')
-      .single();
+    const res = await fetch(`${API_BASE}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(orderPayload),
+    });
 
-    if (error) {
-      console.warn('[shoeService] Failed to save order:', error.message);
-      return { success: false, error: error.message };
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: 'Order save failed' }));
+      console.warn('[shoeService] Failed to save order:', error.error);
+      return { success: false, error: error.error };
     }
 
-    return { success: true, orderId: data.id };
+    const data = await res.json();
+    return { success: true, orderId: data.orderId };
   } catch (err) {
     console.warn('[shoeService] Order save failed (offline/unreachable):', err);
     return { success: false, error: String(err) };
