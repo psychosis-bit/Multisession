@@ -28,7 +28,7 @@ export async function ensureTables() {
       release_year INTEGER NOT NULL,
       price NUMERIC(10, 2) NOT NULL,
       image TEXT NOT NULL,
-      accent_color TEXT NOT NULL,
+      accent_color TEXT NOT NULL DEFAULT '#c8ff00',
       sizes TEXT[] NOT NULL,
       materials TEXT[] NOT NULL,
       story TEXT NOT NULL,
@@ -37,6 +37,12 @@ export async function ensureTables() {
       fit_note TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
+  `;
+
+  -- Ensure accent_color column has default for existing tables
+  await sql`
+    ALTER TABLE public.shoes
+    ALTER COLUMN accent_color SET DEFAULT '#c8ff00'
   `;
 
   await sql`

@@ -61,7 +61,8 @@ export function ShoeCard({
   };
 
   const badge = shoe.badge ? BADGE_CONFIG[shoe.badge] : null;
-  const accent = shoe.accentColor;
+  const DEFAULT_ACCENT = '#c8ff00';
+  const accent = shoe.accentColor || DEFAULT_ACCENT;
 
   // Parse hex color for RGB values (handles #RRGGBB and #RGB formats)
   const accentRgb = (() => {
@@ -73,11 +74,15 @@ export function ShoeCard({
         b: parseInt(hex[2] + hex[2], 16),
       };
     }
-    return {
-      r: parseInt(hex.slice(0, 2), 16),
-      g: parseInt(hex.slice(2, 4), 16),
-      b: parseInt(hex.slice(4, 6), 16),
-    };
+    if (hex.length === 6) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+      };
+    }
+    // Fallback for invalid hex
+    return { r: 200, g: 255, b: 0 };
   })();
 
   return (

@@ -2,30 +2,55 @@ import type { ShoeItem, ShoeCategory } from '@/types/shoe';
 import { SHOES as LOCAL_SHOES, BRANDS as LOCAL_BRANDS, CATEGORIES } from '@/data/shoes';
 
 const API_BASE = '/api';
+const DEFAULT_ACCENT = '#c8ff00';
 
 function mapRowToShoe(row: Record<string, unknown>): ShoeItem {
+  const rawAccent = row.accent_color;
+  const accentColor = rawAccent && typeof rawAccent === 'string' && rawAccent.startsWith('#')
+    ? rawAccent
+    : DEFAULT_ACCENT;
+
   return {
-    id: String(row.id),
-    brand: String(row.brand),
-    model: String(row.model),
-    colorway: String(row.colorway),
-    category: row.category as ShoeCategory,
-    releaseYear: Number(row.release_year),
-    price: Number(row.price),
-    image: String(row.image),
-    accentColor: String(row.accent_color),
-    sizes: Array.isArray(row.sizes) ? row.sizes.map(String) : String(row.sizes).split(',').map(s => s.trim()),
-    materials: Array.isArray(row.materials) ? row.materials.map(String) : String(row.materials).split(',').map(s => s.trim()),
-    story: String(row.story),
+    id: String(row.id ?? ''),
+    brand: String(row.brand ?? ''),
+    model: String(row.model ?? ''),
+    colorway: String(row.colorway ?? ''),
+    category: (row.category as ShoeCategory) ?? 'Sneakers',
+    releaseYear: Number(row.release_year) ?? new Date().getFullYear(),
+    price: Number(row.price) ?? 0,
+    image: String(row.image ?? ''),
+    accentColor,
+    sizes: Array.isArray(row.sizes) ? row.sizes.map(String) : (row.sizes ? String(row.sizes).split(',').map(s => s.trim()) : []),
+    materials: Array.isArray(row.materials) ? row.materials.map(String) : (row.materials ? String(row.materials).split(',').map(s => s.trim()) : []),
+    story: String(row.story ?? ''),
     badge: row.badge as ShoeItem['badge'],
     sku: row.sku ? String(row.sku) : undefined,
     fitNote: row.fit_note as ShoeItem['fitNote'],
   };
 }
 
+function validateShoeItem(item: unknown): item is ShoeItem {
+  if (!item || typeof item !== 'object') return false;
+  const shoe = item as Record<string, unknown>;
+  return (
+    typeof shoe.id === 'string' &&
+    typeof shoe.brand === 'string' &&
+    typeof shoe.model === 'string' &&
+    typeof shoe.colorway === 'string' &&
+    typeof shoe.category === 'string' &&
+    typeof shoe.releaseYear === 'number' &&
+    typeof shoe.price === 'number' &&
+    typeof shoe.image === 'string' &&
+    typeof shoe.accentColor === 'string' &&
+    Array.isArray(shoe.sizes) &&
+    Array.isArray(shoe.materials) &&
+    typeof shoe.story === 'string'
+  );
+}
+
 /**
  * Fetches the catalog from /api/shoes.
- * Falls back to local SHOES if API is unreachable or returns empty.
+ * Falls back to local SHOES if API is unreachable, returns empty, or returns invalid data.
  */
 export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
   try {
@@ -38,14 +63,25 @@ export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
 
     const data = await res.json();
 
-    if (!data || data.length === 0) {
-      console.info('[shoeService] API returned empty catalog — using local catalog');
+    if (!Array.isArray(data) || data.length === 0) {
+      console.info('[shoeService] API returned empty or non-array catalog — using local catalog');
       return LOCAL_SHOES;
     }
 
-    const shoes = data.map(mapRowToShoe);
-    console.info(`[shoeService] Loaded ${shoes.length} shoes from API`);
-    return shoes;
+    const mapped = data.map(mapRowToShoe);
+    const validShoes = mapped.filter(validateShoeItem);
+
+    if (validShoes.length === 0) {
+      console.warn('[shoeService] No valid shoes in API response — using local catalog');
+      return LOCAL_SHOES;
+    }
+
+    if (validShoes.length !== mapped.length) {
+      console.warn(`[shoeService] Filtered out ${mapped.length - validShoes.length} invalid shoe entries`);
+    }
+
+    console.info(`[shoeService] Loaded ${validShoes.length} valid shoes from API`);
+    return validShoes;
   } catch (err) {
     console.warn('[shoeService] API unreachable, falling back to local:', err);
     return LOCAL_SHOES;

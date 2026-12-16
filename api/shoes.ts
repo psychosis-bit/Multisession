@@ -1,7 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables } from './_db';
 
+const DEFAULT_ACCENT = '#c8ff00';
+
 function mapRowToShoe(row: Record<string, unknown>) {
+  const rawAccent = row.accent_color;
+  const accentColor = rawAccent && typeof rawAccent === 'string' && rawAccent.startsWith('#')
+    ? rawAccent
+    : DEFAULT_ACCENT;
+
   return {
     id: String(row.id),
     brand: String(row.brand),
@@ -11,9 +18,9 @@ function mapRowToShoe(row: Record<string, unknown>) {
     releaseYear: Number(row.release_year),
     price: Number(row.price),
     image: String(row.image),
-    accentColor: String(row.accent_color),
-    sizes: Array.isArray(row.sizes) ? row.sizes.map(String) : String(row.sizes).split(',').map(s => s.trim()),
-    materials: Array.isArray(row.materials) ? row.materials.map(String) : String(row.materials).split(',').map(s => s.trim()),
+    accentColor,
+    sizes: Array.isArray(row.sizes) ? row.sizes.map(String) : (row.sizes ? String(row.sizes).split(',').map(s => s.trim()) : []),
+    materials: Array.isArray(row.materials) ? row.materials.map(String) : (row.materials ? String(row.materials).split(',').map(s => s.trim()) : []),
     story: String(row.story),
     badge: row.badge as 'GRAIL' | 'LIMITED' | 'ARCHIVE' | 'NEW DROP' | undefined,
     sku: row.sku ? String(row.sku) : undefined,

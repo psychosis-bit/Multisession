@@ -18,7 +18,8 @@ const MATERIAL_CALLOUTS = [
 
 export function SpotlightBanner({ shoe, onAddToVault, onViewSpecs }: SpotlightBannerProps) {
   const [activeCallout, setActiveCallout] = useState<number>(0);
-  const accent = shoe.accentColor;
+  const DEFAULT_ACCENT = '#c8ff00';
+  const accent = shoe?.accentColor || DEFAULT_ACCENT;
 
   // Glow pulse motion value synced to accent color
   const glowScale = useSpring(1, { damping: 12, stiffness: 80 });

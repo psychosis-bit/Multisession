@@ -43,7 +43,8 @@ export function ShoeDetailModal({
     setCurrentShoe(current);
   }, [shoe]);
 
-  const accent = currentShoe?.accentColor || '#ffffff';
+  const DEFAULT_ACCENT = '#c8ff00';
+  const accent = currentShoe?.accentColor || DEFAULT_ACCENT;
 
   // Store previous overflow to restore correctly
   const prevOverflowRef = useRef<string>('');
