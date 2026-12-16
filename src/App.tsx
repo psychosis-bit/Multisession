@@ -55,7 +55,7 @@ function applyFilters(shoes: ShoeItem[], filters: FilterState): ShoeItem[] {
     const qMatch =
       filters.query === ''
         ? true
-        : `${s.brand} ${s.model} ${s.colorway}`.toLowerCase().includes(filters.query.toLowerCase());
+        : `${s.brand} ${s.model ?? ''} ${s.colorway ?? ''}`.toLowerCase().includes(filters.query.toLowerCase());
     return brandMatch && catMatch && qMatch;
   });
 

@@ -119,7 +119,7 @@ export function ShoeCard({
           >
             <img
               src={shoe.image}
-              alt={`${shoe.brand} ${shoe.model} ${shoe.colorway}`}
+              alt={`${shoe.brand} ${shoe.model ?? ''} ${shoe.colorway ?? ''}`}
               className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
               loading="lazy"
             />
@@ -207,7 +207,7 @@ export function ShoeCard({
             <span className="w-1 h-1 rounded-full bg-white/30" />
             <span className="text-xs font-medium text-white">{shoe.category}</span>
           </div>
-          <h3 className="text-lg font-bold text-white leading-tight">{shoe.model}</h3>
+          <h3 className="text-lg font-bold text-white leading-tight">{shoe.model ?? ''}</h3>
           <p className="text-sm text-muted mt-1">{shoe.colorway} • {shoe.releaseYear}</p>
 
           {/* Material tags (slide in on hover) */}

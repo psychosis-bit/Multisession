@@ -17,9 +17,9 @@ interface UseShoesReturn {
  * Loads from Supabase if available, otherwise falls back to local data.
  */
 export function useShoes(): UseShoesReturn {
-  const [shoes, setShoes] = useState<ShoeItem[]>([]);
-  const [brands, setBrands] = useState<string[]>([]);
-  const [categories, setCategories] = useState<ShoeCategory[]>([]);
+  const [shoes, setShoes] = useState<ShoeItem[]>(LOCAL_SHOES);
+  const [brands, setBrands] = useState<string[]>(LOCAL_BRANDS);
+  const [categories, setCategories] = useState<ShoeCategory[]>(LOCAL_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [isLiveBackend, setIsLiveBackend] = useState(false);
 

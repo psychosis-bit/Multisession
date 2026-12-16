@@ -135,7 +135,7 @@ export function ShoeDetailModal({
             />
             <motion.img
               src={s.image}
-              alt={`${s.brand} ${s.model} ${s.colorway}`}
+              alt={`${s.brand} ${s.model ?? ''} ${s.colorway ?? ''}`}
               className="max-h-full max-w-full object-contain drop-shadow-2xl"
               loading="lazy"
               transition={{ duration: 0.4 }}
@@ -161,7 +161,7 @@ export function ShoeDetailModal({
               )}
             </div>
             <h1 className="text-3xl md:text-5xl font-bold tracking-tighter text-white leading-tight mb-2">
-              {s.model}
+              {s.model ?? ''}
             </h1>
             <p className="text-muted text-sm mb-6">
               {s.colorway} • {s.releaseYear}
@@ -314,7 +314,7 @@ export function ShoeDetailModal({
                         >
                           <img
                             src={rs.image}
-                            alt={rs.model}
+                            alt={rs.model ?? ''}
                             className="w-48 h-32 object-cover bg-surface"
                             loading="lazy"
                           />
@@ -322,7 +322,7 @@ export function ShoeDetailModal({
                             <div className="text-[10px] font-bold tracking-wider text-white/50 uppercase mb-1">
                               {rs.brand}
                             </div>
-                            <div className="text-sm font-semibold text-white truncate">{rs.model}</div>
+                            <div className="text-sm font-semibold text-white truncate">{rs.model ?? ''}</div>
                             <div className="text-xs text-white/50 mt-1">${rs.price}</div>
                             {!isCurrent && (
                               <div className="mt-3 flex items-center gap-1 text-[10px] font-bold text-emerald-400">

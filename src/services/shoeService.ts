@@ -80,8 +80,13 @@ export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
       console.warn(`[shoeService] Filtered out ${mapped.length - validShoes.length} invalid shoe entries`);
     }
 
-    console.info(`[shoeService] Loaded ${validShoes.length} valid shoes from API`);
-    return validShoes;
+    // Merge with local shoes, deduplicating by id (DB shoes take priority)
+    const localMap = new Map(LOCAL_SHOES.map(s => [s.id, s]));
+    validShoes.forEach(s => localMap.set(s.id, s));
+    const merged = Array.from(localMap.values());
+
+    console.info(`[shoeService] Loaded ${validShoes.length} valid shoes from API, merged with ${LOCAL_SHOES.length} local = ${merged.length} total`);
+    return merged;
   } catch (err) {
     console.warn('[shoeService] API unreachable, falling back to local:', err);
     return LOCAL_SHOES;

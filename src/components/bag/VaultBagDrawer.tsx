@@ -92,7 +92,7 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                   >
                     <img
                       src={item.shoe.image}
-                      alt={`${item.shoe.brand} ${item.shoe.model}`}
+                      alt={`${item.shoe.brand} ${item.shoe.model ?? ''}`}
                       className="w-16 h-16 rounded-xl object-cover bg-surface border border-white/10"
                     />
                     <div className="flex-1 min-w-0">
@@ -102,7 +102,7 @@ export function VaultBagDrawer({ items, onClose, onRemove, onQuantityChange, onR
                         </Badge>
                         <span className="text-[10px] font-bold text-white/60 uppercase">{item.size}</span>
                       </div>
-                      <h4 className="text-sm font-semibold text-white truncate">{item.shoe.model}</h4>
+                      <h4 className="text-sm font-semibold text-white truncate">{item.shoe.model ?? ''}</h4>
                       <p className="text-xs text-muted">{item.shoe.colorway}</p>
                     </div>
                     <div className="flex flex-col items-end gap-3">

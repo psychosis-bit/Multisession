@@ -186,7 +186,7 @@ export function OrdersAndSavedDrawer({
                                 <img
                                   key={`${item.shoe.id}-${item.size}`}
                                   src={item.shoe.image}
-                                  alt={item.shoe.model}
+                                  alt={item.shoe.model ?? ''}
                                   className="w-8 h-8 rounded-lg object-cover bg-surface border border-white/10"
                                 />
                               ))}
@@ -245,14 +245,14 @@ export function OrdersAndSavedDrawer({
                         >
                           <img
                             src={shoe.image}
-                            alt={shoe.model}
+                            alt={shoe.model ?? ''}
                             className="w-14 h-14 rounded-xl object-cover bg-surface border border-white/10"
                           />
                           <div className="flex-1 min-w-0">
                             <div className="text-xs font-bold tracking-wider text-white/70 uppercase mb-0.5">
                               {shoe.brand}
                             </div>
-                            <h4 className="text-sm font-semibold text-white truncate">{shoe.model}</h4>
+                            <h4 className="text-sm font-semibold text-white truncate">{shoe.model ?? ''}</h4>
                             <p className="text-xs text-muted">{shoe.colorway}</p>
                           </div>
                           <span className="text-sm font-bold text-white">${shoe.price}</span>

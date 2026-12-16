@@ -39,7 +39,7 @@ export function FilterBar({ shoes, onFilterChange }: FilterBarProps) {
       const catMatch = category === 'ALL' || s.category === category;
       const qMatch = query === ''
         ? true
-        : `${s.brand} ${s.model} ${s.colorway}`.toLowerCase().includes(query.toLowerCase());
+        : `${s.brand} ${s.model ?? ''} ${s.colorway ?? ''}`.toLowerCase().includes(query.toLowerCase());
       return brandMatch && catMatch && qMatch;
     });
     switch (sort) {

@@ -517,11 +517,11 @@ export function CheckoutModal({
                         <div key={`${item.shoe.id}-${item.size}`} className="flex items-center gap-4">
                           <img
                             src={item.shoe.image}
-                            alt={item.shoe.model}
+                            alt={item.shoe.model ?? ''}
                             className="w-12 h-12 rounded-xl object-cover bg-surface border border-white/10"
                           />
                           <div className="flex-1 text-left">
-                            <div className="text-sm font-medium text-white">{item.shoe.model}</div>
+                            <div className="text-sm font-medium text-white">{item.shoe.model ?? ''}</div>
                             <div className="text-xs text-white/50">
                               {item.shoe.brand} • {item.size} × {item.quantity}
                             </div>

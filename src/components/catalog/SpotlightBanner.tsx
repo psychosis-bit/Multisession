@@ -49,7 +49,7 @@ export function SpotlightBanner({ shoe, onAddToVault, onViewSpecs }: SpotlightBa
             </h2>
             <p className="text-muted text-lg leading-relaxed">
               A deep dive into the design DNA, material choices, and cultural impact that make
-              {shoe.model} a true archive piece.
+              {shoe.model ?? ''} a true archive piece.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -80,7 +80,7 @@ export function SpotlightBanner({ shoe, onAddToVault, onViewSpecs }: SpotlightBa
             >
               <img
                 src={shoe.image}
-                alt={`${shoe.brand} ${shoe.model}`}
+                alt={`${shoe.brand} ${shoe.model ?? ''}`}
                 className="w-full h-full object-contain drop-shadow-2xl"
                 loading="lazy"
               />
