@@ -4,6 +4,30 @@ let sql: ReturnType<typeof neon> | null = null;
 let ensureTablesPromise: Promise<void> | null = null;
 
 /**
+ * Normalizes Neon query results to a consistent array of row objects.
+ * Handles the various return shapes from `@neondatabase/serverless`:
+ * - Array of row objects (newer versions)
+ * - Array with first element being the rows array (older versions)
+ * - Object with `.rows` property
+ * - Boolean (for DDL statements)
+ */
+export function asRows(result: unknown): Record<string, unknown>[] {
+  if (Array.isArray(result)) {
+    // Handle [Row[], Row[]] or [Row[]] shapes
+    if (result.length === 0) return [];
+    if (Array.isArray(result[0])) return result[0] as Record<string, unknown>[];
+    return result as Record<string, unknown>[];
+  }
+  if (result && typeof result === 'object' && 'rows' in result && Array.isArray((result as { rows: unknown }).rows)) {
+    return (result as { rows: Record<string, unknown>[] }).rows;
+  }
+  return [];
+}
+
+let sql: ReturnType<typeof neon> | null = null;
+let ensureTablesPromise: Promise<void> | null = null;
+
+/**
  * Returns the cached Neon SQL client, initializing it on first call.
  * Throws a clear error if DATABASE_URL is not configured.
  */

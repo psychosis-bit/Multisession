@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSql, ensureTables } from './_db';
+import { getSql, ensureTables, asRows } from './_db';
 import { getHeader } from './_headers';
 import { SHOES } from '../src/data/shoes';
 import { randomBytes } from 'node:crypto';
@@ -84,12 +84,12 @@ async function findShoeAuthoritative(
 ): Promise<ShoePriceSize | null> {
   // 1. Authoritative source: Neon public.shoes
   try {
-    const rows = await sql`
+    const rows = asRows(await sql`
       SELECT price, sizes, sold_out
       FROM public.shoes
       WHERE id = ${shoeId}
       LIMIT 1
-    `;
+    `);
     const row = rows[0];
     if (row) {
       return {
@@ -205,7 +205,7 @@ export default async function handler(
         const orderRef = generateOrderRef();
         const createdAt = new Date();
 
-        const result = await sql`
+        const result = asRows(await sql`
           INSERT INTO public.orders (
             order_ref, customer_name, customer_email, customer_phone,
             shipping_address, items, subtotal, total, status, created_at
@@ -215,7 +215,7 @@ export default async function handler(
             ${subtotal}, ${total}, 'pending', ${createdAt.toISOString()}
           )
           RETURNING created_at
-        `;
+        `);
 
         return res.status(201).json({
           orderRef,
@@ -223,7 +223,7 @@ export default async function handler(
           subtotal,
           total,
           status: 'pending',
-          createdAt: result[0]?.created_at ?? createdAt,
+          createdAt: (result[0] as { created_at: Date } | undefined)?.created_at ?? createdAt,
         });
       } catch (dbErr) {
         console.error('[api/orders] POST failed:', dbErr);
@@ -245,7 +245,7 @@ export default async function handler(
             return res.status(400).json({ error: 'orderRef and contact must be strings' });
           }
 
-          const rows = await sql`
+          const rows = asRows(await sql`
             SELECT order_ref, items, total, status, created_at, customer_email, customer_phone
             FROM public.orders
             WHERE order_ref = ${ref}
@@ -254,7 +254,7 @@ export default async function handler(
                 OR customer_phone ILIKE ${con}
               )
             LIMIT 1
-          `;
+          `);
 
           const row = rows[0];
           if (!row) {
@@ -276,11 +276,11 @@ export default async function handler(
           return res.status(admin.status).json(admin.body);
         }
 
-        const rows = await sql`
+        const rows = asRows(await sql`
           SELECT *
           FROM public.orders
           ORDER BY created_at DESC
-        `;
+        `);
 
         return res.status(200).json(rows.map(toCamelOrderRow));
       } catch (dbErr) {
@@ -314,20 +314,20 @@ export default async function handler(
 
         let updated;
         if (body.id) {
-          const result = await sql`
+          const result = asRows(await sql`
             UPDATE public.orders
             SET status = ${status}
             WHERE id = ${body.id}
             RETURNING *
-          `;
+          `);
           updated = result[0];
         } else {
-          const result = await sql`
+          const result = asRows(await sql`
             UPDATE public.orders
             SET status = ${status}
             WHERE order_ref = ${body.orderRef}
             RETURNING *
-          `;
+          `);
           updated = result[0];
         }
 
