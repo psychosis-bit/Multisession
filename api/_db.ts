@@ -1,9 +1,9 @@
-import { neon } from '@neondatabase/serverless';
+import { neon, NeonQueryFunction } from '@neondatabase/serverless';
 
 let sql: ReturnType<typeof neon> | null = null;
 let tablesInitialized = false;
 
-export function getSql() {
+export function getSql(): NeonQueryFunction<unknown[], unknown> {
   if (!sql) {
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL environment variable is not set');
@@ -13,7 +13,7 @@ export function getSql() {
   return sql;
 }
 
-export async function ensureTables() {
+export async function ensureTables(): Promise<void> {
   if (tablesInitialized) return;
 
   const sql = getSql();
@@ -39,7 +39,7 @@ export async function ensureTables() {
     )
   `;
 
-  -- Ensure accent_color column has default for existing tables
+  // Ensure accent_color column has default for existing tables
   await sql`
     ALTER TABLE public.shoes
     ALTER COLUMN accent_color SET DEFAULT '#c8ff00'

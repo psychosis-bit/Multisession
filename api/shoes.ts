@@ -1,30 +1,48 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables } from './_db';
 
+interface ShoeRow {
+  id: string;
+  brand: string;
+  model: string;
+  colorway: string;
+  category: string;
+  release_year: number;
+  price: number;
+  image: string;
+  accent_color: string;
+  sizes: string[];
+  materials: string[];
+  story: string;
+  badge: string | null;
+  sku: string | null;
+  fit_note: string | null;
+}
+
 const DEFAULT_ACCENT = '#c8ff00';
 
-function mapRowToShoe(row: Record<string, unknown>) {
+function mapRowToShoe(row: ShoeRow): Record<string, unknown> {
   const rawAccent = row.accent_color;
   const accentColor = rawAccent && typeof rawAccent === 'string' && rawAccent.startsWith('#')
     ? rawAccent
     : DEFAULT_ACCENT;
 
   return {
-    id: String(row.id),
-    brand: String(row.brand),
-    model: String(row.model),
-    colorway: String(row.colorway),
-    category: row.category as 'Sneakers' | 'Runners' | 'Boots' | 'Luxury' | 'Archive',
-    releaseYear: Number(row.release_year),
-    price: Number(row.price),
-    image: String(row.image),
+    id: row.id,
+    brand: row.brand,
+    model: row.model,
+    colorway: row.colorway,
+    category: row.category,
+    releaseYear: row.release_year,
+    price: row.price,
+    image: row.image,
     accentColor,
-    sizes: Array.isArray(row.sizes) ? row.sizes.map(String) : (row.sizes ? String(row.sizes).split(',').map(s => s.trim()) : []),
-    materials: Array.isArray(row.materials) ? row.materials.map(String) : (row.materials ? String(row.materials).split(',').map(s => s.trim()) : []),
-    story: String(row.story),
-    badge: row.badge as 'GRAIL' | 'LIMITED' | 'ARCHIVE' | 'NEW DROP' | undefined,
-    sku: row.sku ? String(row.sku) : undefined,
-    fitNote: row.fit_note as string | undefined,
+    sizes: row.sizes,
+    materials: row.materials,
+    story: row.story,
+    badge: row.badge,
+    sku: row.sku,
+    fitNote: row.fit_note,
   };
 }
 
@@ -34,8 +52,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sql = getSql();
 
     if (req.method === 'GET') {
-      const rows = await sql`SELECT * FROM public.shoes ORDER BY created_at DESC`;
-      const shoes = rows.map(mapRowToShoe);
+      const rows = await sql<{ rows: ShoeRow[] }>`SELECT * FROM public.shoes ORDER BY created_at DESC`;
+      const shoes = rows.rows.map(mapRowToShoe);
       return res.status(200).json(shoes);
     }
 
@@ -46,13 +64,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({ error: 'Invalid admin PIN' });
       }
 
-      const shoe = req.body;
+      const shoe = req.body as {
+        id?: string;
+        brand: string;
+        model: string;
+        colorway: string;
+        category: string;
+        releaseYear: number;
+        price: number;
+        image: string;
+        accentColor: string;
+        sizes: string[];
+        materials: string[];
+        story: string;
+        badge?: string;
+        sku?: string;
+        fitNote?: string;
+      };
+
       const id = shoe.id || `${shoe.brand}-${shoe.model}-${shoe.colorway}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
 
-      const row = await sql`
+      const result = await sql<{ rows: ShoeRow[] }>`
         INSERT INTO public.shoes (
           id, brand, model, colorway, category, release_year, price,
           image, accent_color, sizes, materials, story, badge, sku, fit_note
@@ -65,7 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         RETURNING *
       `;
 
-      return res.status(201).json(mapRowToShoe(row[0]));
+      return res.status(201).json(mapRowToShoe(result.rows[0]));
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
