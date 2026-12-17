@@ -17,15 +17,15 @@ function sanitizeFilename(filename: string): string {
 }
 
 function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
-  const adminPin = getHeader(req, 'x-admin-pin');
-  const expectedPin = process.env.ADMIN_PIN;
+  const adminPin = getHeader(req, 'x-admin-pin')?.trim();
+  const expectedPin = process.env.ADMIN_PIN?.trim();
 
   if (!expectedPin) {
     console.error('[api/upload] ADMIN_PIN environment variable is not set');
     return { valid: false, status: 500, error: 'Server configuration error' };
   }
 
-  if (adminPin !== expectedPin) {
+  if (!adminPin || adminPin !== expectedPin) {
     return { valid: false, status: 401, error: 'Invalid admin PIN' };
   }
 
