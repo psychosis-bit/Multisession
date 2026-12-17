@@ -8,7 +8,7 @@ const DEFAULT_ACCENT = '#c8ff00';
 export interface OrderSubmission {
   customerName: string;
   customerEmail: string;
-  customerPhone: string;
+  customerPhone?: string;
   shippingAddress: string;
   items: Array<{ id: string; size: string; quantity: number }>;
 }

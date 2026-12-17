@@ -22,6 +22,8 @@ import {
   PaymentInfo,
 } from '@/types/checkout';
 
+import { submitOrder, type ServerOrderReceipt } from '@/services/shoeService';
+
 const STEP_COUNT = 3;
 const TAX_RATE = 0.08;
 const EXPRESS_COST = 15;
@@ -93,30 +95,40 @@ export function CheckoutModal({
 
   const placeOrder = async () => {
     setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    const orderId = `#VLT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const newOrder: Order = {
-      id: orderId,
-      items,
-      shipping,
-      payment,
-      subtotal,
-      shippingCost,
-      tax,
-      discount,
-      total,
-      createdAt: new Date().toISOString(),
-    };
-    setOrder(newOrder);
+    setErrors({});
+
     try {
-      const history = JSON.parse(localStorage.getItem('vault_order_history') || '[]');
-      history.push(newOrder);
-      localStorage.setItem('vault_order_history', JSON.stringify(history));
-    } catch {
-      /* storage unavailable in some environments */
+      const receipt: ServerOrderReceipt = await submitOrder({
+        customerName: shipping.name.trim(),
+        customerEmail: shipping.email.trim(),
+        shippingAddress: `${shipping.address.trim()}, ${shipping.city.trim()}, ${shipping.postalCode.trim()}`,
+        items: items.map((item) => ({
+          id: item.shoe.id,
+          size: item.size,
+          quantity: item.quantity,
+        })),
+      });
+
+      const newOrder: Order = {
+        id: receipt.orderRef,
+        items,
+        shipping,
+        payment,
+        subtotal,
+        shippingCost,
+        tax,
+        discount,
+        total: receipt.total,
+        createdAt: receipt.createdAt,
+      };
+      setOrder(newOrder);
+      setSubmitting(false);
+      setStep(3);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to place order';
+      setErrors({ submit: message });
+      setSubmitting(false);
     }
-    setSubmitting(false);
-    setStep(3);
   };
 
   const formatCard = (v: string) => v.replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim();
