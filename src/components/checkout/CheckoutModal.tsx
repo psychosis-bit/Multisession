@@ -472,6 +472,7 @@ export function CheckoutModal({
                     </button>
                   </div>
                   {errors.promo && <span className="text-xs text-red-400">{errors.promo}</span>}
+                  {errors.submit && <span className="text-xs text-red-400">{errors.submit}</span>}
 
                   <motion.button
                     whileHover={{ scale: 1.02 }}

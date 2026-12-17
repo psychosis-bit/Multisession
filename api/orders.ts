@@ -176,7 +176,11 @@ export default async function handler(
             .status(400)
             .json({ error: 'customerEmail or customerPhone is required' });
         }
-        if (!shippingAddress || typeof shippingAddress !== 'object') {
+        if (
+          !shippingAddress ||
+          (typeof shippingAddress !== 'string' &&
+            typeof shippingAddress !== 'object')
+        ) {
           return res.status(400).json({ error: 'shippingAddress is required' });
         }
         if (!Array.isArray(items) || items.length === 0) {
