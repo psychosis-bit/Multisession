@@ -111,7 +111,7 @@ export function ShoeCard({
         />
 
         {/* Image stage */}
-        <div className="relative h-64 overflow-hidden bg-surface">
+        <div className="relative h-56 sm:h-64 overflow-hidden bg-surface">
           <motion.div
             initial={{ y: 0, scale: 1, rotate: 0 }}
             animate={hovered ? { y: -10, scale: 1.07, rotate: -3 } : { y: 0, scale: 1, rotate: 0 }}
@@ -142,9 +142,9 @@ export function ShoeCard({
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.1 }}
-              className={`absolute top-4 left-4 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border ${badge.color}`}
+              className={`absolute top-3 left-3 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase border ${badge.color}`}
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+              <div className="w-1 h-1.5 rounded-full bg-current opacity-80" />
               <span>{badge.label}</span>
             </motion.div>
           )}
@@ -155,9 +155,9 @@ export function ShoeCard({
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.1 }}
-              className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border text-rose-400 border-rose-400/30 bg-rose-400/10"
+              className="absolute top-3 left-3 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase border text-rose-400 border-rose-400/30 bg-rose-400/10"
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+              <div className="w-1 h-1.5 rounded-full bg-current opacity-80" />
               <span>SOLD OUT</span>
             </motion.div>
           )}
@@ -170,7 +170,7 @@ export function ShoeCard({
               e.stopPropagation();
               onToggleWishlist?.(shoe);
             }}
-            className={`absolute top-4 right-4 z-40 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+            className={`absolute top-3 right-3 z-40 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all ${
               isWishlisted
                 ? 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.35)]'
                 : 'bg-white/10 border border-white/20 text-white hover:bg-white/20'
@@ -178,7 +178,7 @@ export function ShoeCard({
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
           >
             <Heart
-              className={`w-5 h-5 transition-colors ${
+              className={`w-4 h-4 sm:w-5 sm:h-5 transition-colors ${
                 isWishlisted ? 'text-ink-900' : 'text-white/90'
               }`}
             />
@@ -189,25 +189,25 @@ export function ShoeCard({
             initial={{ opacity: 0, y: 10 }}
             animate={hovered ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
             transition={hovered ? { type: 'spring', damping: 20 } : { duration: 0.2 }}
-            className="absolute inset-0 z-30 flex flex-col justify-between p-4"
+            className="absolute inset-0 z-30 flex flex-col justify-between p-3 sm:p-4"
           >
             <div className="flex justify-between items-start">
               {onViewDetail && (
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   onClick={(e) => { e.stopPropagation(); onViewDetail!(shoe); }}
-                  className="p-2.5 rounded-xl bg-white/10 backdrop-blur border border-white/20 text-white hover:bg-white/20 transition-all"
+                  className="p-2 sm:p-2.5 rounded-xl bg-white/10 backdrop-blur border border-white/20 text-white hover:bg-white/20 transition-all"
                 >
-                  <Eye className="w-5 h-5" />
+                  <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
                 </motion.button>
               )}
-              <ShieldCheck className="w-4 h-4 text-emerald-400/70" />
+              <ShieldCheck className="w-3 h-3 sm:w-4 sm:h-4 text-emerald-400/70" />
             </div>
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={(e) => { e.stopPropagation(); onAddToBag(shoe); }}
               disabled={shoe.soldOut}
-              className={`mt-3 w-full py-3 rounded-xl font-semibold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+              className={`mt-3 w-full py-2.5 sm:py-3 rounded-xl font-semibold text-[11px] sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
                 shoe.soldOut
                   ? 'bg-white/10 text-white/40 border border-white/20 cursor-not-allowed'
                   : 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.25)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)]'
@@ -215,12 +215,12 @@ export function ShoeCard({
             >
               {shoe.soldOut ? (
                 <>
-                  <span className="w-4 h-4" />
+                  <span className="w-3 h-3 sm:w-4 sm:h-4" />
                   <span>SOLD OUT</span>
                 </>
               ) : (
                 <>
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
                   <span>Add to Vault</span>
                 </>
               )}
@@ -229,32 +229,32 @@ export function ShoeCard({
         </div>
 
         {/* Content */}
-        <div className="p-5">
+        <div className="p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-semibold tracking-wider text-accent uppercase">{shoe.brand}</span>
+            <span className="text-[9px] sm:text-[10px] font-semibold tracking-wider text-accent uppercase">{shoe.brand}</span>
             <span className="w-1 h-1 rounded-full bg-white/30" />
-            <span className="text-xs font-medium text-white">{shoe.category}</span>
+            <span className="text-[10px] sm:text-xs font-medium text-white">{shoe.category}</span>
           </div>
-          <h3 className="text-lg font-bold text-white leading-tight">{shoe.model ?? ''}</h3>
-          <p className="text-sm text-muted mt-1">{shoe.colorway} • {shoe.releaseYear}</p>
+          <h3 className="text-base sm:text-lg font-bold text-white leading-tight">{shoe.model ?? ''}</h3>
+          <p className="text-[11px] sm:text-sm text-muted mt-1">{shoe.colorway} • {shoe.releaseYear}</p>
 
           {/* Material tags (slide in on hover) */}
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={hovered ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
             transition={hovered ? { type: 'spring', damping: 20 } : { duration: 0.2 }}
-            className="mt-4 flex flex-wrap gap-2 overflow-hidden max-h-6"
+            className="mt-3 flex flex-wrap gap-1.5 overflow-hidden max-h-6"
           >
             {shoe.materials.slice(0, 3).map((m) => (
-              <span key={m} className="px-2 py-1 rounded bg-white/5 border border-white/10 text-[10px] text-muted/80">
+              <span key={m} className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] sm:text-[10px] text-muted/80">
                 {m}
               </span>
             ))}
           </motion.div>
 
-          <div className="mt-5 flex items-center justify-between">
-            <span className="text-xl font-bold text-white">${shoe.price}</span>
-            <ArrowRight className="w-4 h-4 text-muted/60 group-hover:text-white transition-colors" />
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-lg sm:text-xl font-bold text-white">${shoe.price}</span>
+            <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 text-muted/60 group-hover:text-white transition-colors" />
           </div>
         </div>
       </motion.div>
