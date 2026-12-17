@@ -42,9 +42,9 @@ export function getSql(): ReturnType<typeof neon> {
     sql = neon(databaseUrl);
     return sql;
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    console.error('[db] Failed to initialize Neon client:', error.message);
-    throw new Error(`Database client initialization failed: ${error.message}`);
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[db] Failed to initialize Neon client:', message);
+    throw new Error(`Database client initialization failed: ${message}`);
   }
 }
 
@@ -125,11 +125,11 @@ export async function ensureTables(): Promise<void> {
 
       console.log('[db] Schema initialization complete');
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      console.error('[db] Schema initialization failed:', error.message);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[db] Schema initialization failed:', message);
       // Reset promise so callers can retry on next request
       ensureTablesPromise = null;
-      throw error;
+      throw new Error(message);
     }
   })();
 

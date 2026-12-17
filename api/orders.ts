@@ -121,8 +121,9 @@ async function findShoeAuthoritative(
         soldOut: Boolean(row.sold_out),
       };
     }
-  } catch {
-    // Fall through to static fallback below
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[api/orders] findShoeAuthoritative(${shoeId}) failed:`, message);
   }
 
   // 2. Fallback: static SHOES catalog
@@ -249,8 +250,9 @@ export default async function handler(
           createdAt: (result[0] as { created_at: Date } | undefined)?.created_at ?? createdAt,
         });
       } catch (dbErr) {
-        console.error('[api/orders] POST failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to create order' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/orders] POST failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
@@ -307,8 +309,9 @@ export default async function handler(
 
         return res.status(200).json(rows.map(toCamelOrderRow));
       } catch (dbErr) {
-        console.error('[api/orders] GET failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to fetch orders' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/orders] GET failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
@@ -360,15 +363,16 @@ export default async function handler(
 
         return res.status(200).json(toCamelOrderRow(updated));
       } catch (dbErr) {
-        console.error('[api/orders] PATCH failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to update order' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/orders] PATCH failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    console.error('[api/orders] Unhandled error:', error.message);
-    return res.status(500).json({ error: error.message });
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[api/orders] Unhandled error:', message);
+    return res.status(500).json({ error: message });
   }
 }

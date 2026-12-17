@@ -112,8 +112,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const shoes = rows.map(mapShoeRow).map(mapRowToShoe);
         return res.status(200).json(shoes);
       } catch (dbErr) {
-        console.error('[api/shoes] Database query failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to fetch shoes from database' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/shoes] Database query failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
@@ -190,8 +191,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(201).json(mapRowToShoe(mapShoeRow(result[0])));
       } catch (dbErr) {
-        console.error('[api/shoes] Insert failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to create shoe listing' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/shoes] Insert failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
@@ -232,8 +234,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(200).json(mapRowToShoe(mapShoeRow(result[0])));
       } catch (dbErr) {
-        console.error('[api/shoes] Update failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to update shoe' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/shoes] Update failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
@@ -269,15 +272,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(200).json({ deleted: true, id });
       } catch (dbErr) {
-        console.error('[api/shoes] Delete failed:', dbErr);
-        return res.status(500).json({ error: 'Failed to delete shoe' });
+        const message = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.error('[api/shoes] Delete failed:', message);
+        return res.status(500).json({ error: message });
       }
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    console.error('[api/shoes] Unhandled error:', error.message);
-    return res.status(500).json({ error: error.message });
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[api/shoes] Unhandled error:', message);
+    return res.status(500).json({ error: message });
   }
 }
