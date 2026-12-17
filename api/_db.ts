@@ -85,11 +85,11 @@ export async function ensureTables(): Promise<void> {
       `;
 
       // Safe additive columns for shoes
-      await safeAlterAddColumn(sql, 'public.shoes', 'sold_out', 'BOOLEAN NOT NULL DEFAULT false');
-      await safeAlterAddColumn(sql, 'public.shoes', 'accent_color', 'TEXT NOT NULL DEFAULT \'#c8ff00\'');
-      await safeAlterAddColumn(sql, 'public.shoes', 'badge', 'TEXT');
-      await safeAlterAddColumn(sql, 'public.shoes', 'sku', 'TEXT');
-      await safeAlterAddColumn(sql, 'public.shoes', 'fit_note', 'TEXT');
+      await safeAlterAddColumn(sql, 'shoes', 'sold_out', 'BOOLEAN NOT NULL DEFAULT false');
+      await safeAlterAddColumn(sql, 'shoes', 'accent_color', 'TEXT NOT NULL DEFAULT \'#c8ff00\'');
+      await safeAlterAddColumn(sql, 'shoes', 'badge', 'TEXT');
+      await safeAlterAddColumn(sql, 'shoes', 'sku', 'TEXT');
+      await safeAlterAddColumn(sql, 'shoes', 'fit_note', 'TEXT');
 
       // --- orders table ---
       await sql`
@@ -109,19 +109,19 @@ export async function ensureTables(): Promise<void> {
       `;
 
       // Safe additive columns for orders
-      await safeAlterAddColumn(sql, 'public.orders', 'order_ref', 'TEXT UNIQUE');
-      await safeAlterAddColumn(sql, 'public.orders', 'customer_phone', 'TEXT');
-      await safeAlterAddColumn(sql, 'public.orders', 'shipping_address', 'JSONB NOT NULL DEFAULT \'{}\'::jsonb');
-      await safeAlterAddColumn(sql, 'public.orders', 'items', 'JSONB NOT NULL DEFAULT \'[]\'::jsonb');
-      await safeAlterAddColumn(sql, 'public.orders', 'subtotal', 'NUMERIC(10, 2) NOT NULL DEFAULT 0');
-      await safeAlterAddColumn(sql, 'public.orders', 'total', 'NUMERIC(10, 2) NOT NULL DEFAULT 0');
+      await safeAlterAddColumn(sql, 'orders', 'order_ref', 'TEXT UNIQUE');
+      await safeAlterAddColumn(sql, 'orders', 'customer_phone', 'TEXT');
+      await safeAlterAddColumn(sql, 'orders', 'shipping_address', 'JSONB NOT NULL DEFAULT \'{}\'::jsonb');
+      await safeAlterAddColumn(sql, 'orders', 'items', 'JSONB NOT NULL DEFAULT \'[]\'::jsonb');
+      await safeAlterAddColumn(sql, 'orders', 'subtotal', 'NUMERIC(10, 2) NOT NULL DEFAULT 0');
+      await safeAlterAddColumn(sql, 'orders', 'total', 'NUMERIC(10, 2) NOT NULL DEFAULT 0');
 
       // Set NOT NULL constraints on orders columns that should have them
-      await safeSetNotNull(sql, 'public.orders', 'customer_name');
-      await safeSetNotNull(sql, 'public.orders', 'shipping_address');
-      await safeSetNotNull(sql, 'public.orders', 'items');
-      await safeSetNotNull(sql, 'public.orders', 'subtotal');
-      await safeSetNotNull(sql, 'public.orders', 'total');
+      await safeSetNotNull(sql, 'orders', 'customer_name');
+      await safeSetNotNull(sql, 'orders', 'shipping_address');
+      await safeSetNotNull(sql, 'orders', 'items');
+      await safeSetNotNull(sql, 'orders', 'subtotal');
+      await safeSetNotNull(sql, 'orders', 'total');
 
       console.log('[db] Schema initialization complete');
     } catch (err) {
@@ -137,8 +137,10 @@ export async function ensureTables(): Promise<void> {
 }
 
 /**
- * Safely adds a column if it doesn't exist, using a DO block to avoid
- * "column already exists" errors.
+ * Safely adds a column if it doesn't exist.
+ * Uses `ADD COLUMN IF NOT EXISTS` (Postgres 9.6+, supported by Neon) instead of
+ * PL/pgSQL DO blocks to avoid driver/runtime issues with `sql.unsafe` + `$$`.
+ * `table` should be passed without the schema prefix (e.g. 'shoes').
  */
 async function safeAlterAddColumn(
   sql: ReturnType<typeof neon>,
@@ -147,47 +149,44 @@ async function safeAlterAddColumn(
   typeDef: string
 ): Promise<void> {
   try {
-    await sql.unsafe(`
-      DO $$
-      BEGIN
-        IF NOT EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_schema = 'public' AND table_name = '${table}' AND column_name = '${column}'
-        ) THEN
-          ALTER TABLE public.${table} ADD COLUMN ${column} ${typeDef};
-        END IF;
-      END
-      $$;
-    `);
+    await sql.unsafe(
+      `ALTER TABLE public.${table} ADD COLUMN IF NOT EXISTS ${column} ${typeDef}`
+    );
   } catch (err) {
     // Log but don't throw - non-fatal if column already exists
-    console.warn(`[db] safeAlterAddColumn(${table}.${column}):`, err instanceof Error ? err.message : String(err));
+    console.warn(
+      `[db] safeAlterAddColumn(${table}.${column}):`,
+      err instanceof Error ? err.message : String(err)
+    );
   }
 }
 
 /**
- * Safely sets NOT NULL on a column if the column exists and isn't already NOT NULL.
+ * Safely sets NOT NULL on a column if it exists and is currently nullable.
+ * Postgres has no `SET NOT NULL IF NOT NULL`, so we guard via information_schema.
  */
 async function safeSetNotNull(
   sql: ReturnType<typeof neon>,
   table: string,
   column: string
 ): Promise<void> {
+  const check = asRows(
+    await sql.unsafe(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = '${table}' AND column_name = '${column}'
+         AND is_nullable = 'YES'
+       LIMIT 1`
+    )
+  );
+  if (check.length === 0) return;
   try {
-    await sql.unsafe(`
-      DO $$
-      BEGIN
-        IF EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_schema = 'public' AND table_name = '${table}' AND column_name = '${column}'
-            AND is_nullable = 'YES'
-        ) THEN
-          ALTER TABLE public.${table} ALTER COLUMN ${column} SET NOT NULL;
-        END IF;
-      END
-      $$;
-    `);
+    await sql.unsafe(
+      `ALTER TABLE public.${table} ALTER COLUMN ${column} SET NOT NULL`
+    );
   } catch (err) {
-    console.warn(`[db] safeSetNotNull(${table}.${column}):`, err instanceof Error ? err.message : String(err));
+    console.warn(
+      `[db] safeSetNotNull(${table}.${column}):`,
+      err instanceof Error ? err.message : String(err)
+    );
   }
 }

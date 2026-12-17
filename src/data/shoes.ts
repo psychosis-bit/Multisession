@@ -1,4 +1,4 @@
-import type { ShoeItem, ShoeCategory } from '@/types/shoe';
+import type { ShoeItem, ShoeCategory } from '../types/shoe';
 
 /**
  * Shoe Catalog Data — Session 2 owns this file.

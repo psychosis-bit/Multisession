@@ -33,21 +33,25 @@ function isPositiveInteger(value: unknown): value is number {
   );
 }
 
-function verifyAdminPin(req: VercelRequest): { ok: true } | { ok: false; status: number; body: { error: string } } {
+function verifyAdminPin(req: VercelRequest): {
+  ok: boolean;
+  status: number;
+  body: { error: string };
+} {
   const adminPin = process.env.ADMIN_PIN?.trim();
   if (!adminPin) {
     console.error('[api/orders] ADMIN_PIN environment variable is not set');
     return {
       ok: false,
       status: 500,
-      body: { error: 'Server configuration error: ADMIN_PIN not set' },
+      body: { error: 'ADMIN_PIN is not configured on the server' },
     };
   }
   const provided = getHeader(req, 'x-admin-pin')?.trim();
   if (!provided || provided !== adminPin) {
     return { ok: false, status: 401, body: { error: 'Invalid admin PIN' } };
   }
-  return { ok: true };
+  return { ok: true, status: 200, body: { error: '' } };
 }
 
 interface OrderRow {
