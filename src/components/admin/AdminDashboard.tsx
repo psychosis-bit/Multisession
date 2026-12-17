@@ -451,9 +451,10 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
                       <Button
                         variant="outline"
                         size="sm"
+                        type="button"
                         onClick={handleOpenDeletePicker}
                         disabled={shoes.length === 0}
-                        className="text-rose-400 border-rose-400/30 hover:bg-rose-500/10"
+                        className="pointer-events-auto text-rose-400 border-rose-400/30 hover:bg-rose-500/10"
                       >
                         <Trash2 className="w-3 h-3 mr-2" />
                         Delete Product
