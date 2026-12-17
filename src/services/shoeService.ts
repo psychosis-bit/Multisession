@@ -140,6 +140,10 @@ export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
  * Returns the public URL.
  */
 export async function uploadShoeImage(file: File, adminPin: string): Promise<string> {
+  // Fall back to sessionStorage if no pin was passed in (e.g. modal reopened
+  // with authenticated state restored but pin state cleared).
+  const pin = adminPin?.trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('vault_admin_pin')?.trim() || '' : '');
+
   const arrayBuffer = await file.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
   let binary = '';
@@ -152,7 +156,7 @@ export async function uploadShoeImage(file: File, adminPin: string): Promise<str
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-admin-pin': adminPin,
+      'x-admin-pin': pin,
     },
     body: JSON.stringify({
       fileName: file.name,
@@ -178,6 +182,9 @@ export async function createShoeListing(
   newShoe: Omit<ShoeItem, 'id'> & { id?: string },
   adminPin: string
 ): Promise<ShoeItem> {
+  // Fall back to sessionStorage if no pin was passed in.
+  const pin = adminPin?.trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('vault_admin_pin')?.trim() || '' : '');
+
   const id = newShoe.id || `${newShoe.brand}-${newShoe.model}-${newShoe.colorway}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -205,7 +212,7 @@ export async function createShoeListing(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-admin-pin': adminPin,
+      'x-admin-pin': pin,
     },
     body: JSON.stringify(payload),
   });

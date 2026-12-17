@@ -83,7 +83,9 @@ export function AdminUploadModal({
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
+      const storedPin = sessionStorage.getItem('vault_admin_pin') || '';
       setAuthenticated(isAdminAuthenticated());
+      setAdminPin(isAdminAuthenticated() ? storedPin : '');
       setForm({ ...initialFormData });
       setImageFile(null);
       setImagePreview(null);
@@ -93,7 +95,6 @@ export function AdminUploadModal({
       setError(null);
       setActiveTab('form');
       setPin('');
-      setAdminPin('');
       setPinError(false);
     }
   }, [isOpen]);
