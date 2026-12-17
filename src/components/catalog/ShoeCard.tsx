@@ -58,6 +58,7 @@ export function ShoeCard({
     y.set(0);
     glareX.set(50);
     glareY.set(50);
+    setHovered(false);
   };
 
   const badge = shoe.badge ? BADGE_CONFIG[shoe.badge] : null;
@@ -91,7 +92,7 @@ export function ShoeCard({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onMouseEnter={() => setHovered(true)}
-      whileHover={{ scale: 1.01 }}
+      onClick={() => onViewDetail?.(shoe)}
       className="relative group w-full cursor-pointer"
     >
       {/* Card surface: obsidian glass */}

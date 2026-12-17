@@ -525,7 +525,7 @@ export function App() {
 
         {/* Main hero content */}
         <motion.div
-          className="relative z-10 w-full max-w-7xl mx-auto px-4 py-20 flex flex-col items-center"
+          className="relative z-10 w-full max-w-7xl mx-auto px-4 py-24 pb-32 flex flex-col items-center"
           variants={staggerContainer}
           initial="hidden"
           animate="show"
@@ -621,7 +621,7 @@ export function App() {
           {/* Scroll indicator */}
           <motion.div
             variants={heroScrollIndicator}
-            className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-muted/60"
+            className="absolute bottom-16 left-1/2 -translate-x-1/2 mt-4 flex flex-col items-center gap-3 text-muted/60"
           >
             <motion.div
               animate={{ y: [0, 8, 0] }}

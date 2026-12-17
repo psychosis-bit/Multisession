@@ -92,9 +92,16 @@ export function VaultBagDrawer({
             {/* Header */}
             <div className="flex items-center justify-between px-8 py-6 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-                  <X className="w-4 h-4 text-white/60" />
-                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose();
+                  }}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 hover:bg-white/20 transition-all focus:outline-none focus:ring-2 focus:ring-white/30"
+                  aria-label="Close Vault Bag"
+                >
+                  <X className="w-4 h-4" />
+                </button>
                 <h2 className="text-xl font-bold tracking-tighter text-white">
                   {checkoutReceipt ? 'Order Confirmed' : 'Vault Bag'}
                 </h2>
