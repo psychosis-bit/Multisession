@@ -19,6 +19,7 @@ import {
 import { ShoeItem } from '@/types/shoe';
 import {
   fetchAdminOrders,
+  fetchCatalogShoes,
   updateOrderStatus,
   updateShoeListing,
   deleteShoeListing,
@@ -83,13 +84,32 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     }
   }, [authenticated]);
 
+  const loadShoes = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchCatalogShoes();
+      setShoes(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load catalog');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
 
   useEffect(() => {
-    setShoes(JSON.parse(localStorage.getItem('vault_catalog_shoes') || '[]') || []);
-  }, []);
+    loadShoes();
+  }, [loadShoes]);
+
+  useEffect(() => {
+    if (activeTab === 'catalog') {
+      loadShoes();
+    }
+  }, [activeTab, loadShoes]);
 
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
