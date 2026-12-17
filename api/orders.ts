@@ -50,7 +50,7 @@ function verifyAdminPin(req: VercelRequest): { ok: true } | { ok: false; status:
   return { ok: true };
 }
 
-function toCamelOrderRow(row: {
+interface OrderRow {
   id: string;
   order_ref: string;
   customer_name: string;
@@ -62,7 +62,26 @@ function toCamelOrderRow(row: {
   total: number;
   status: string;
   created_at: Date;
-}) {
+}
+
+function mapOrderRow(raw: Record<string, unknown>): OrderRow {
+  return {
+    id: String(raw.id ?? ''),
+    order_ref: String(raw.order_ref ?? ''),
+    customer_name: String(raw.customer_name ?? ''),
+    customer_email: raw.customer_email ? String(raw.customer_email) : null,
+    customer_phone: raw.customer_phone ? String(raw.customer_phone) : null,
+    shipping_address: raw.shipping_address,
+    items: raw.items,
+    subtotal: Number(raw.subtotal ?? 0),
+    total: Number(raw.total ?? 0),
+    status: String(raw.status ?? 'pending'),
+    created_at: raw.created_at instanceof Date ? raw.created_at : new Date(String(raw.created_at ?? Date.now())),
+  };
+}
+
+function toCamelOrderRow(raw: Record<string, unknown>) {
+  const row = mapOrderRow(raw);
   return {
     id: row.id,
     orderRef: row.order_ref,
@@ -312,7 +331,7 @@ export default async function handler(
 
         const status = body.status as OrderStatus;
 
-        let updated;
+        let updated: Record<string, unknown> | undefined;
         if (body.id) {
           const result = asRows(await sql`
             UPDATE public.orders

@@ -1,8 +1,5 @@
 import { neon } from '@neondatabase/serverless';
 
-let sql: ReturnType<typeof neon> | null = null;
-let ensureTablesPromise: Promise<void> | null = null;
-
 /**
  * Normalizes Neon query results to a consistent array of row objects.
  * Handles the various return shapes from `@neondatabase/serverless`:

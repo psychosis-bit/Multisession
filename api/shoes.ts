@@ -24,6 +24,31 @@ interface ShoeRow {
 
 const DEFAULT_ACCENT = '#c8ff00';
 
+/**
+ * Safely maps a raw database row (Record<string, unknown>) to a typed ShoeRow.
+ * Uses safe coercion for all fields.
+ */
+function mapShoeRow(raw: Record<string, unknown>): ShoeRow {
+  return {
+    id: String(raw.id ?? ''),
+    brand: String(raw.brand ?? ''),
+    model: String(raw.model ?? ''),
+    colorway: String(raw.colorway ?? ''),
+    category: String(raw.category ?? ''),
+    release_year: Number(raw.release_year ?? 0),
+    price: Number(raw.price ?? 0),
+    image: String(raw.image ?? ''),
+    accent_color: String(raw.accent_color ?? ''),
+    sizes: Array.isArray(raw.sizes) ? raw.sizes.map(String) : (raw.sizes ? String(raw.sizes).split(',').map(s => s.trim()) : []),
+    materials: Array.isArray(raw.materials) ? raw.materials.map(String) : (raw.materials ? String(raw.materials).split(',').map(s => s.trim()) : []),
+    story: String(raw.story ?? ''),
+    badge: raw.badge ? String(raw.badge) : null,
+    sku: raw.sku ? String(raw.sku) : null,
+    fit_note: raw.fit_note ? String(raw.fit_note) : null,
+    sold_out: Boolean(raw.sold_out ?? false),
+  };
+}
+
 function mapRowToShoe(row: ShoeRow): Record<string, unknown> {
   const rawAccent = row.accent_color;
   const accentColor = rawAccent && typeof rawAccent === 'string' && rawAccent.startsWith('#')
@@ -84,7 +109,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'GET') {
       try {
         const rows = asRows(await sql`SELECT * FROM public.shoes ORDER BY created_at DESC`);
-        const shoes = rows.map(mapRowToShoe);
+        const shoes = rows.map(mapShoeRow).map(mapRowToShoe);
         return res.status(200).json(shoes);
       } catch (dbErr) {
         console.error('[api/shoes] Database query failed:', dbErr);
@@ -163,7 +188,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           RETURNING *
         `);
 
-        return res.status(201).json(mapRowToShoe(result[0] as ShoeRow));
+        return res.status(201).json(mapRowToShoe(mapShoeRow(result[0])));
       } catch (dbErr) {
         console.error('[api/shoes] Insert failed:', dbErr);
         return res.status(500).json({ error: 'Failed to create shoe listing' });
@@ -194,7 +219,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(404).json({ error: 'Shoe not found' });
         }
 
-        const current = existing[0] as ShoeRow;
+        const current = mapShoeRow(existing[0]);
 
         const result = asRows(await sql`
           UPDATE public.shoes SET
@@ -205,7 +230,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           RETURNING *
         `);
 
-        return res.status(200).json(mapRowToShoe(result[0] as ShoeRow));
+        return res.status(200).json(mapRowToShoe(mapShoeRow(result[0])));
       } catch (dbErr) {
         console.error('[api/shoes] Update failed:', dbErr);
         return res.status(500).json({ error: 'Failed to update shoe' });
@@ -227,7 +252,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(404).json({ error: 'Shoe not found' });
         }
 
-        const shoe = existing[0] as ShoeRow;
+        const shoe = mapShoeRow(existing[0]);
 
         // Attempt to delete Vercel Blob image if it's a Vercel Blob URL
         const imageUrl = shoe.image;
