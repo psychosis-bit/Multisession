@@ -85,16 +85,39 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     setShoes(JSON.parse(localStorage.getItem('vault_catalog_shoes') || '[]') || []);
   }, []);
 
-  const handlePinSubmit = (e: React.FormEvent) => {
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const expectedPin = getAdminPin();
-    if (pin === expectedPin) {
+    setPinError(false);
+    setError(null);
+    try {
+      // Verify the PIN against the server (never trust a client-side check alone).
+      const res = await fetch('/api/orders', {
+        method: 'GET',
+        headers: { 'x-admin-pin': pin },
+      });
+
+      if (res.status === 401) {
+        setPinError(true);
+        return;
+      }
+      if (res.status === 500) {
+        const err = await res.json().catch(() => ({ error: '' }));
+        setError(err.error || 'Admin PIN not configured on server');
+        return;
+      }
+      if (!res.ok) {
+        setError('Failed to verify admin PIN');
+        return;
+      }
+
+      // PIN is valid — unlock the vault.
       setAuthenticated(true);
       setAdminAuthenticated(true);
       sessionStorage.setItem(ADMIN_PIN_STORAGE_KEY, pin);
-      setPinError(false);
       setPin('');
-    } else {
+      await loadOrders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to verify admin PIN');
       setPinError(true);
     }
   };

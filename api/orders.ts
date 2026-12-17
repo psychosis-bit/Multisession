@@ -34,16 +34,16 @@ function isPositiveInteger(value: unknown): value is number {
 function verifyAdminPin(
   request: VercelRequest
 ): { ok: true } | { ok: false; status: number; body: { error: string } } {
-  const adminPin = process.env.ADMIN_PIN;
+  const adminPin = process.env.ADMIN_PIN?.trim();
   if (!adminPin) {
     return {
       ok: false,
       status: 500,
-      body: { error: 'Admin PIN not configured' },
+      body: { error: 'Admin PIN not configured on server' },
     };
   }
-  const provided = request.headers.get('x-admin-pin');
-  if (provided !== adminPin) {
+  const provided = request.headers.get('x-admin-pin')?.trim();
+  if (!provided || provided !== adminPin) {
     return { ok: false, status: 401, body: { error: 'Invalid admin PIN' } };
   }
   return { ok: true };
