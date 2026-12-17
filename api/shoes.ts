@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSql, ensureTables, asRows } from './_db';
-import { getHeader } from './_headers';
+import { getSql, ensureTables, asRows } from './_db.js';
+import { getHeader } from './_headers.js';
 import { del } from '@vercel/blob';
 
 interface ShoeRow {

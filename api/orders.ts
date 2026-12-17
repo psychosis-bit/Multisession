@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSql, ensureTables, asRows } from './_db';
-import { getHeader } from './_headers';
-import { SHOES } from '../src/data/shoes';
+import { getSql, ensureTables, asRows } from './_db.js';
+import { getHeader } from './_headers.js';
+import { SHOES } from '../src/data/shoes.js';
 import { randomBytes } from 'node:crypto';
 
 type OrderItemInput = {
