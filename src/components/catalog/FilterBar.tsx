@@ -73,13 +73,27 @@ export function FilterBar({ shoes, onFilterChange }: FilterBarProps) {
         <div className="flex flex-wrap items-center gap-4">
           {/* Brand pills */}
           <div className="flex flex-wrap gap-2 min-w-[180px]">
+            <motion.button
+              key="all-brands"
+              layoutId="brand-pill-all"
+              onClick={() => setBrand('ALL')}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+                brand === 'ALL'
+                  ? 'bg-white text-ink-900 shadow-lg'
+                  : 'bg-surface text-muted hover:text-white border border-surface/50'
+              }`}
+            >
+              All Brands
+            </motion.button>
             {brands.map((b) => {
               const active = brand === b;
               return (
                 <motion.button
                   key={b}
                   layoutId={`brand-pill-${b}`}
-                  onClick={() => setBrand(b)}
+                  onClick={() => (active ? setBrand('ALL') : setBrand(b))}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
