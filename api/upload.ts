@@ -1,4 +1,6 @@
 import { put } from '@vercel/blob';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { getHeader } from './_headers';
 
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -14,13 +16,8 @@ function sanitizeFilename(filename: string): string {
   return `${name}.${ext}`;
 }
 
-function getHeader(request: Request, name: string): string | null {
-  const value = request.headers.get(name);
-  return value;
-}
-
-function checkAdminPin(request: Request): { valid: boolean; status?: number; error?: string } {
-  const adminPin = getHeader(request, 'x-admin-pin');
+function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
+  const adminPin = getHeader(req, 'x-admin-pin');
   const expectedPin = process.env.ADMIN_PIN;
 
   if (!expectedPin) {
@@ -35,92 +32,134 @@ function checkAdminPin(request: Request): { valid: boolean; status?: number; err
   return { valid: true };
 }
 
-export async function POST(request: Request) {
-  const pinCheck = checkAdminPin(request);
-  if (!pinCheck.valid) {
-    return new Response(JSON.stringify({ error: pinCheck.error }), {
-      status: pinCheck.status,
-      headers: { 'Content-Type': 'application/json' },
-    });
+// Simple multipart form data parser for Vercel Node.js runtime
+async function parseMultipartFormData(req: VercelRequest): Promise<{ fields: Record<string, string>; files: Record<string, { buffer: Buffer; mimetype: string; size: number; name: string }> }> {
+  const contentType = req.headers['content-type'] || '';
+  const boundaryMatch = contentType.match(/boundary=(.+)$/);
+  if (!boundaryMatch) {
+    throw new Error('Missing multipart boundary');
+  }
+  const boundary = boundaryMatch[1];
+
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const body = Buffer.concat(chunks);
+
+  const boundaryBytes = Buffer.from(`\r\n--${boundary}\r\n`);
+
+  const parts: Array<{ headers: Record<string, string>; body: Buffer }> = [];
+  let start = 0;
+
+  while (true) {
+    const partStart = body.indexOf(boundaryBytes, start);
+    if (partStart === -1) break;
+    const partEnd = body.indexOf(boundaryBytes, partStart + boundary.length + 6);
+    if (partEnd === -1) break;
+
+    const part = body.subarray(partStart + boundary.length + 6, partEnd);
+    const headerEnd = part.indexOf('\r\n\r\n');
+    if (headerEnd === -1) continue;
+
+    const headersText = part.subarray(0, headerEnd).toString('utf8');
+    const bodyPart = part.subarray(headerEnd + 4);
+
+    const headers: Record<string, string> = {};
+    for (const line of headersText.split('\r\n')) {
+      const colonIndex = line.indexOf(':');
+      if (colonIndex > 0) {
+        const key = line.slice(0, colonIndex).toLowerCase().trim();
+        const value = line.slice(colonIndex + 1).trim();
+        headers[key] = value;
+      }
+    }
+
+    parts.push({ headers, body: bodyPart });
+    start = partStart + boundary.length + 6;
   }
 
+  const fields: Record<string, string> = {};
+  const files: Record<string, { buffer: Buffer; mimetype: string; size: number; name: string }> = {};
+
+  for (const part of parts) {
+    const disposition = part.headers['content-disposition'] || '';
+    const nameMatch = disposition.match(/name="([^"]+)"/);
+    const filenameMatch = disposition.match(/filename="([^"]+)"/);
+    const name = nameMatch?.[1];
+    const filename = filenameMatch?.[1];
+
+    if (!name) continue;
+
+    if (filename) {
+      files[name] = {
+        buffer: part.body,
+        mimetype: part.headers['content-type'] || 'application/octet-stream',
+        size: part.body.length,
+        name: filename,
+      };
+    } else {
+      fields[name] = part.body.toString('utf8');
+    }
+  }
+
+  return { fields, files };
+}
+
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+) {
   try {
-    const formData = await request.formData();
-    const file = formData.get('file') as File | null;
-
-    if (!file) {
-      return new Response(JSON.stringify({ error: 'No file provided' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    const pinCheck = checkAdminPin(req);
+    if (!pinCheck.valid) {
+      return res.status(pinCheck.status ?? 500).json({ error: pinCheck.error });
     }
 
-    // Validate MIME type
-    if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      return new Response(JSON.stringify({
-        error: `Invalid file type. Allowed types: ${Array.from(ALLOWED_MIME_TYPES).join(', ')}`,
-      }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    // Validate file size
-    if (file.size > MAX_FILE_SIZE) {
-      return new Response(JSON.stringify({
-        error: `File too large. Maximum size: ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
-      }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
+    try {
+      const contentType = req.headers['content-type'] || '';
+      if (!contentType.includes('multipart/form-data')) {
+        return res.status(400).json({ error: 'Content-Type must be multipart/form-data' });
+      }
+
+      const formData = await parseMultipartFormData(req);
+      const file = formData.files?.file;
+
+      if (!file) {
+        return res.status(400).json({ error: 'No file provided' });
+      }
+
+      if (!file.mimetype || !ALLOWED_MIME_TYPES.has(file.mimetype)) {
+        return res.status(400).json({ error: 'Invalid file type. Allowed types: image/png, image/jpeg, image/webp' });
+      }
+
+      if (!file.size || file.size > MAX_FILE_SIZE) {
+        return res.status(400).json({ error: 'File too large. Maximum size: 5MB' });
+      }
+
+      const sanitizedName = sanitizeFilename(file.name);
+      const path = `shoes/${Date.now()}-${sanitizedName}`;
+
+      const blob = await put(path, file.buffer, {
+        access: 'public',
+        cacheControlMaxAge: 3600,
       });
+
+      return res.status(200).json({ url: blob.url });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[api/upload] Error:', message);
+      return res.status(500).json({ error: message });
     }
-
-    const sanitizedName = sanitizeFilename(file.name);
-    const path = `shoes/${Date.now()}-${sanitizedName}`;
-
-    const blob = await put(path, file, {
-      access: 'public',
-      cacheControlMaxAge: 3600,
-    });
-
-    return new Response(JSON.stringify({ url: blob.url }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
   } catch (err) {
-    console.error('[api/upload] Error:', err);
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[api/upload] Unhandled error:', message);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: message });
+    }
   }
-}
-
-// Disable other methods
-export async function GET() {
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-    status: 405,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-export async function PUT() {
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-    status: 405,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-export async function DELETE() {
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-    status: 405,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-export async function PATCH() {
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-    status: 405,
-    headers: { 'Content-Type': 'application/json' },
-  });
 }
