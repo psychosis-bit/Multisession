@@ -35,26 +35,105 @@ export async function ensureTables(): Promise<void> {
       badge TEXT,
       sku TEXT,
       fit_note TEXT,
+      sold_out BOOLEAN NOT NULL DEFAULT false,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
 
-  // Ensure accent_color column has default for existing tables
   await sql`
     ALTER TABLE public.shoes
     ALTER COLUMN accent_color SET DEFAULT '#c8ff00'
   `;
 
   await sql`
+    ALTER TABLE public.shoes
+    ADD COLUMN IF NOT EXISTS sold_out BOOLEAN NOT NULL DEFAULT false
+  `;
+
+  await sql`
+    ALTER TABLE public.shoes
+    ADD COLUMN IF NOT EXISTS accent_color TEXT NOT NULL DEFAULT '#c8ff00'
+  `;
+
+  await sql`
     CREATE TABLE IF NOT EXISTS public.orders (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      items JSONB NOT NULL,
-      total NUMERIC(10, 2) NOT NULL,
+      order_ref TEXT UNIQUE,
+      customer_name TEXT NOT NULL,
       customer_email TEXT,
-      customer_name TEXT,
-      status TEXT DEFAULT 'completed',
-      created_at TIMESTAMPTZ DEFAULT NOW()
+      customer_phone TEXT,
+      shipping_address JSONB NOT NULL,
+      items JSONB NOT NULL,
+      subtotal NUMERIC(10, 2) NOT NULL,
+      total NUMERIC(10, 2) NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN status SET DEFAULT 'pending'
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN customer_name SET NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN shipping_address SET NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN items SET NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN subtotal SET NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN total SET NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS order_ref TEXT UNIQUE
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS customer_phone TEXT
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS shipping_address JSONB NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS items JSONB NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS subtotal NUMERIC(10, 2) NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS total NUMERIC(10, 2) NOT NULL
+  `;
+
+  await sql`
+    ALTER TABLE public.orders
+    ALTER COLUMN status SET DEFAULT 'pending'
   `;
 
   tablesInitialized = true;

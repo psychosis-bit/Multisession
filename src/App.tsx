@@ -25,6 +25,8 @@ import { SizeGuideModal } from '@/components/modal/SizeGuideModal';
 import { AuthenticitySection } from '@/components/layout/AuthenticitySection';
 import { Footer } from '@/components/layout/Footer';
 import { AdminUploadModal } from '@/components/admin/AdminUploadModal';
+import { AdminDashboard } from '@/components/admin/AdminDashboard';
+import { TrackOrderModal } from '@/components/modals/TrackOrderModal';
 import { saveOrderToSupabase } from '@/services/shoeService';
 
 // ============================================
@@ -182,6 +184,27 @@ export function App() {
       setHeroShoeIndex((prev) => (prev + 1) % heroImages.length);
     }, 5000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Admin route handling with history.pushState + popstate
+  useEffect(() => {
+    const handlePopState = () => {
+      setIsAdminRoute(window.location.pathname === '/admin');
+    };
+    // Initial check
+    setIsAdminRoute(window.location.pathname === '/admin');
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateToAdmin = useCallback(() => {
+    history.pushState(null, '', '/admin');
+    setIsAdminRoute(true);
+  }, []);
+
+  const navigateBack = useCallback(() => {
+    history.pushState(null, '', '/');
+    setIsAdminRoute(false);
   }, []);
 
   // --- Filter State ---
@@ -357,6 +380,8 @@ export function App() {
   // --- UI State ---
   const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [isTrackOrderOpen, setIsTrackOrderOpen] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((type: ToastItem['type'], message: string) => {
@@ -678,7 +703,11 @@ export function App() {
       <AuthenticitySection />
 
       {/* ===================== FOOTER ===================== */}
-      <Footer onSizeGuideOpen={() => setIsSizeGuideOpen(true)} onAdminOpen={() => setIsAdminOpen(true)} />
+      <Footer
+        onSizeGuideOpen={() => setIsSizeGuideOpen(true)}
+        onAdminOpen={navigateToAdmin}
+        onTrackOrderOpen={() => setIsTrackOrderOpen(true)}
+      />
 
       {/* ===================== MODALS & DRAWERS ===================== */}
       <ShoeDetailModal
@@ -743,6 +772,15 @@ export function App() {
         onClose={() => setIsAdminOpen(false)}
         onShoePublished={handleShoePublished}
       />
+
+      <TrackOrderModal
+        isOpen={isTrackOrderOpen}
+        onClose={() => setIsTrackOrderOpen(false)}
+      />
+
+      {isAdminRoute && (
+        <AdminDashboard onBack={navigateBack} />
+      )}
 
       {/* Toast notifications */}
       <AnimatePresence>

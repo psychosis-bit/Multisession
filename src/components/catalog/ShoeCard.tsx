@@ -148,6 +148,19 @@ export function ShoeCard({
             </motion.div>
           )}
 
+          {/* Sold Out Badge */}
+          {shoe.soldOut && (
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.1 }}
+              className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border text-rose-400 border-rose-400/30 bg-rose-400/10"
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+              <span>SOLD OUT</span>
+            </motion.div>
+          )}
+
           {/* Wishlist heart button (top-right) */}
           <motion.button
             whileHover={{ scale: 1.1 }}
@@ -192,10 +205,24 @@ export function ShoeCard({
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={(e) => { e.stopPropagation(); onAddToBag(shoe); }}
-              className="mt-3 w-full py-3 rounded-xl bg-white text-ink-900 font-semibold text-sm uppercase tracking-wider shadow-[0_0_20px_rgba(255,255,255,0.25)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] transition-all flex items-center justify-center gap-2"
+              disabled={shoe.soldOut}
+              className={`mt-3 w-full py-3 rounded-xl font-semibold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                shoe.soldOut
+                  ? 'bg-white/10 text-white/40 border border-white/20 cursor-not-allowed'
+                  : 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.25)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)]'
+              }`}
             >
-              <Plus className="w-4 h-4" />
-              <span>Add to Vault</span>
+              {shoe.soldOut ? (
+                <>
+                  <span className="w-4 h-4" />
+                  <span>SOLD OUT</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>Add to Vault</span>
+                </>
+              )}
             </motion.button>
           </motion.div>
         </div>

@@ -18,6 +18,7 @@ export interface ShoeItem {
   badge?: 'GRAIL' | 'LIMITED' | 'ARCHIVE' | 'NEW DROP';
   sku?: string; // stock-keeping unit, e.g. "DJ6188-100"
   fitNote?: FitNote; // fit guidance
+  soldOut?: boolean; // true if the sneaker is sold out
 }
 
 export interface BagItem {

@@ -4,6 +4,48 @@ import { SHOES as LOCAL_SHOES, BRANDS as LOCAL_BRANDS, CATEGORIES } from '@/data
 const API_BASE = '/api';
 const DEFAULT_ACCENT = '#c8ff00';
 
+/** Order submitted to the server — no client prices/totals. */
+export interface OrderSubmission {
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  items: Array<{ id: string; size: string; quantity: number }>;
+}
+
+/** Verified server receipt returned after a successful order. */
+export interface ServerOrderReceipt {
+  orderRef: string;
+  items: Array<{ id: string; size: string; quantity: number }>;
+  subtotal: number;
+  total: number;
+  status: string;
+  createdAt: string;
+}
+
+/** Order returned from the admin orders list endpoint. */
+export interface AdminOrder {
+  id: string;
+  orderRef: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  shippingAddress: string;
+  items: Array<{ id: string; size: string; quantity: number }>;
+  subtotal: number;
+  total: number;
+  status: string;
+  createdAt: string;
+}
+
+/** Admin auth header value. */
+function adminHeaders(pin: string): HeadersInit {
+  return {
+    'Content-Type': 'application/json',
+    'x-admin-pin': pin,
+  };
+}
+
 function mapRowToShoe(row: Record<string, unknown>): ShoeItem {
   const rawAccent = row.accent_color;
   const accentColor = rawAccent && typeof rawAccent === 'string' && rawAccent.startsWith('#')
@@ -168,8 +210,135 @@ export async function createShoeListing(
 }
 
 /**
- * Persists a completed checkout order to /api/orders.
- * Gracefully no-ops if API is unreachable.
+ * Submits a completed checkout order to /api/orders.
+ * Sends only customer info + item refs (no client prices/totals).
+ * Returns the verified server receipt: { orderRef, items, subtotal, total, status, createdAt }.
+ * Throws on 4xx/5xx so the caller can surface inline errors.
+ */
+export async function submitOrder(order: OrderSubmission): Promise<ServerOrderReceipt> {
+  const res = await fetch(`${API_BASE}/orders`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(order),
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Order submission failed' }));
+    throw new Error(error.error || `Order submission failed (${res.status})`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Admin: fetch all orders. Requires admin PIN via x-admin-pin header.
+ */
+export async function fetchAdminOrders(pin: string): Promise<AdminOrder[]> {
+  const res = await fetch(`${API_BASE}/orders`, {
+    method: 'GET',
+    headers: {
+      'x-admin-pin': pin,
+    },
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Fetch orders failed' }));
+    throw new Error(error.error || `Fetch orders failed (${res.status})`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Admin: update order status. Requires admin PIN via x-admin-pin header.
+ * Payload matches { id?: string; orderRef?: string; status: string }.
+ */
+export async function updateOrderStatus(
+  pin: string,
+  payload: { id?: string; orderRef?: string; status: string },
+): Promise<AdminOrder> {
+  const res = await fetch(`${API_BASE}/orders`, {
+    method: 'PATCH',
+    headers: adminHeaders(pin),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Update order status failed' }));
+    throw new Error(error.error || `Update order status failed (${res.status})`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Admin: update a shoe listing (price, badge, soldOut). Requires admin PIN.
+ */
+export async function updateShoeListing(
+  pin: string,
+  payload: { id: string; price?: number; badge?: string; soldOut?: boolean },
+): Promise<ShoeItem> {
+  const res = await fetch(`${API_BASE}/shoes`, {
+    method: 'PATCH',
+    headers: adminHeaders(pin),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Update shoe listing failed' }));
+    throw new Error(error.error || `Update shoe listing failed (${res.status})`);
+  }
+
+  const updated = await res.json();
+  return mapRowToShoe(updated);
+}
+
+/**
+ * Admin: delete a shoe listing. Requires admin PIN.
+ */
+export async function deleteShoeListing(pin: string, id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/shoes?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      'x-admin-pin': pin,
+    },
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Delete shoe listing failed' }));
+    throw new Error(error.error || `Delete shoe listing failed (${res.status})`);
+  }
+}
+
+/**
+ * Track a customer order by orderRef + contact. Returns the matching order or null.
+ */
+export async function trackCustomerOrder(
+  orderRef: string,
+  contact: string,
+): Promise<AdminOrder | null> {
+  const res = await fetch(
+    `${API_BASE}/orders?orderRef=${encodeURIComponent(orderRef)}&contact=${encodeURIComponent(contact)}`,
+    {
+      method: 'GET',
+    },
+  );
+
+  if (!res.ok) {
+    if (res.status === 404) return null;
+    const error = await res.json().catch(() => ({ error: 'Order tracking failed' }));
+    throw new Error(error.error || `Order tracking failed (${res.status})`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Backward-compatible wrapper used by App.tsx.
+ * Adapts the legacy order payload shape to the new server contract and returns
+ * the legacy { success, orderId?, error? } result shape.
  */
 export async function saveOrderToSupabase(orderPayload: {
   items: Array<{ shoeId: string; size: string; quantity: number; price: number }>;
@@ -179,25 +348,16 @@ export async function saveOrderToSupabase(orderPayload: {
   status?: string;
 }): Promise<{ success: boolean; orderId?: string; error?: string }> {
   try {
-    const res = await fetch(`${API_BASE}/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(orderPayload),
+    const receipt = await submitOrder({
+      customerName: orderPayload.customerName || '',
+      customerEmail: orderPayload.customerEmail || '',
+      customerPhone: '',
+      shippingAddress: '',
+      items: orderPayload.items.map((i) => ({ id: i.shoeId, size: i.size, quantity: i.quantity })),
     });
-
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({ error: 'Order save failed' }));
-      console.warn('[shoeService] Failed to save order:', error.error);
-      return { success: false, error: error.error };
-    }
-
-    const data = await res.json();
-    return { success: true, orderId: data.orderId };
+    return { success: true, orderId: receipt.orderRef };
   } catch (err) {
-    console.warn('[shoeService] Order save failed (offline/unreachable):', err);
-    return { success: false, error: String(err) };
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 

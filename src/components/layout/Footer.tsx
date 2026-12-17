@@ -23,6 +23,7 @@ const QUICK_LINKS: FooterLink[] = [
   { label: 'Catalog', href: '#catalog' },
   { label: 'Authenticity', href: '#authenticity' },
   { label: 'Size Guide', onClick: undefined },
+  { label: 'Track Order', onClick: undefined },
   { label: 'Vault Admin', onClick: undefined },
 ];
 
@@ -51,9 +52,10 @@ const FAQ_ITEMS: FAQItem[] = [
 interface FooterProps {
   onSizeGuideOpen?: () => void;
   onAdminOpen?: () => void;
+  onTrackOrderOpen?: () => void;
 }
 
-export function Footer({ onSizeGuideOpen, onAdminOpen }: FooterProps) {
+export function Footer({ onSizeGuideOpen, onAdminOpen, onTrackOrderOpen }: FooterProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [newsletterState, setNewsletterState] = useState<'idle' | 'submitting' | 'confirmed'>('idle');
   const [email, setEmail] = useState('');
@@ -116,6 +118,10 @@ export function Footer({ onSizeGuideOpen, onAdminOpen }: FooterProps) {
                       if (link.label === 'Size Guide' && onSizeGuideOpen) {
                         e.preventDefault();
                         onSizeGuideOpen();
+                      }
+                      if (link.label === 'Track Order' && onTrackOrderOpen) {
+                        e.preventDefault();
+                        onTrackOrderOpen();
                       }
                       if (link.label === 'Vault Admin' && onAdminOpen) {
                         e.preventDefault();

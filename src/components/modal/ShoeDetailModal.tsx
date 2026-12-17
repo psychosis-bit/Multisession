@@ -145,7 +145,7 @@ export function ShoeDetailModal({
 
           {/* Right: details */}
           <div className="w-full md:w-1/2 p-8 md:p-12 overflow-y-auto">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
               <span className="text-[10px] font-bold tracking-widest text-white uppercase border-b border-white pb-1">
                 {s.brand.toUpperCase()}
               </span>
@@ -157,6 +157,11 @@ export function ShoeDetailModal({
               {s.badge && (
                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeStyle(s.badge)}`}>
                   {s.badge}
+                </span>
+              )}
+              {s.soldOut && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold border text-rose-400 border-rose-400/30 bg-rose-400/10">
+                  SOLD OUT
                 </span>
               )}
             </div>
@@ -261,14 +266,21 @@ export function ShoeDetailModal({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={handleAdd}
-              disabled={!selectedSize}
+              disabled={!selectedSize || s.soldOut}
               className={`w-full py-4 rounded-xl font-semibold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg ${
-                confirmed
+                s.soldOut
+                  ? 'bg-white/10 text-white/40 border border-white/20 cursor-not-allowed'
+                  : confirmed
                   ? 'bg-emerald-500 text-ink-900 shadow-[0_0_30px_rgba(16,185,129,0.5)]'
                   : 'bg-white text-ink-900 shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)]'
               }`}
             >
-              {confirmed ? (
+              {s.soldOut ? (
+                <>
+                  <span className="w-4 h-4" />
+                  <span>SOLD OUT</span>
+                </>
+              ) : confirmed ? (
                 <>
                   <Zap className="w-4 h-4" />
                   <span>Added to Vault Bag</span>
