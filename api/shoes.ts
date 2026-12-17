@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables } from './_db';
+import { getHeader } from './_headers';
 import { del } from '@vercel/blob';
 
 interface ShoeRow {
@@ -50,7 +51,7 @@ function mapRowToShoe(row: ShoeRow): Record<string, unknown> {
 }
 
 function verifyAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
-  const adminPin = req.headers.get('x-admin-pin')?.trim();
+  const adminPin = getHeader(req, 'x-admin-pin')?.trim();
   const expectedPin = process.env.ADMIN_PIN?.trim();
 
   if (!expectedPin) {
@@ -82,8 +83,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (req.method === 'GET') {
       try {
-        const rows = await sql<{ rows: ShoeRow[] }>`SELECT * FROM public.shoes ORDER BY created_at DESC`;
-        const shoes = rows.rows.map(mapRowToShoe);
+        const rows = await sql`SELECT * FROM public.shoes ORDER BY created_at DESC`;
+        const shoes = rows.map(mapRowToShoe);
         return res.status(200).json(shoes);
       } catch (dbErr) {
         console.error('[api/shoes] Database query failed:', dbErr);
@@ -149,7 +150,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .replace(/^-+|-+$/g, '');
 
       try {
-        const result = await sql<{ rows: ShoeRow[] }>`
+        const result = await sql`
           INSERT INTO public.shoes (
             id, brand, model, colorway, category, release_year, price,
             image, accent_color, sizes, materials, story, badge, sku, fit_note, sold_out
@@ -162,7 +163,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           RETURNING *
         `;
 
-        return res.status(201).json(mapRowToShoe(result.rows[0]));
+        return res.status(201).json(mapRowToShoe(result[0]));
       } catch (dbErr) {
         console.error('[api/shoes] Insert failed:', dbErr);
         return res.status(500).json({ error: 'Failed to create shoe listing' });
@@ -187,17 +188,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       // Check if shoe exists
       try {
-        const existing = await sql<{ rows: ShoeRow[] }>`
-          SELECT * FROM public.shoes WHERE id = ${update.id}
-        `;
+        const existing = await sql`SELECT * FROM public.shoes WHERE id = ${update.id}`;
 
-        if (existing.rows.length === 0) {
+        if (existing.length === 0) {
           return res.status(404).json({ error: 'Shoe not found' });
         }
 
-        const current = existing.rows[0];
+        const current = existing[0];
 
-        const result = await sql<{ rows: ShoeRow[] }>`
+        const result = await sql`
           UPDATE public.shoes SET
             price = ${update.price ?? current.price},
             badge = ${update.badge ?? current.badge},
@@ -206,7 +205,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           RETURNING *
         `;
 
-        return res.status(200).json(mapRowToShoe(result.rows[0]));
+        return res.status(200).json(mapRowToShoe(result[0]));
       } catch (dbErr) {
         console.error('[api/shoes] Update failed:', dbErr);
         return res.status(500).json({ error: 'Failed to update shoe' });
@@ -222,15 +221,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       try {
         // Query the row first to get image URL for blob deletion
-        const existing = await sql<{ rows: ShoeRow[] }>`
-          SELECT * FROM public.shoes WHERE id = ${id}
-        `;
+        const existing = await sql`SELECT * FROM public.shoes WHERE id = ${id}`;
 
-        if (existing.rows.length === 0) {
+        if (existing.length === 0) {
           return res.status(404).json({ error: 'Shoe not found' });
         }
 
-        const shoe = existing.rows[0];
+        const shoe = existing[0];
 
         // Attempt to delete Vercel Blob image if it's a Vercel Blob URL
         const imageUrl = shoe.image;

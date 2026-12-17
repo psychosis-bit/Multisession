@@ -1,13 +1,13 @@
-import { neon, NeonQueryFunction } from '@neondatabase/serverless';
+import { neon } from '@neondatabase/serverless';
 
-let sql: NeonQueryFunction<unknown[], unknown> | null = null;
+let sql: ReturnType<typeof neon> | null = null;
 let ensureTablesPromise: Promise<void> | null = null;
 
 /**
  * Returns the cached Neon SQL client, initializing it on first call.
  * Throws a clear error if DATABASE_URL is not configured.
  */
-export function getSql(): NeonQueryFunction<unknown[], unknown> {
+export function getSql(): ReturnType<typeof neon> {
   if (sql) return sql;
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
@@ -96,7 +96,6 @@ export async function ensureTables(): Promise<void> {
       await safeAlterAddColumn(sql, 'public.orders', 'total', 'NUMERIC(10, 2) NOT NULL DEFAULT 0');
 
       // Set NOT NULL constraints on orders columns that should have them
-      // Only if they aren't already NOT NULL (PostgreSQL 15+ supports ALTER COLUMN SET NOT NULL with IF NOT EXISTS pattern via DO block)
       await safeSetNotNull(sql, 'public.orders', 'customer_name');
       await safeSetNotNull(sql, 'public.orders', 'shipping_address');
       await safeSetNotNull(sql, 'public.orders', 'items');
@@ -121,7 +120,7 @@ export async function ensureTables(): Promise<void> {
  * "column already exists" errors.
  */
 async function safeAlterAddColumn(
-  sql: NeonQueryFunction<unknown[], unknown>,
+  sql: ReturnType<typeof neon>,
   table: string,
   column: string,
   typeDef: string
@@ -149,7 +148,7 @@ async function safeAlterAddColumn(
  * Safely sets NOT NULL on a column if the column exists and isn't already NOT NULL.
  */
 async function safeSetNotNull(
-  sql: NeonQueryFunction<unknown[], unknown>,
+  sql: ReturnType<typeof neon>,
   table: string,
   column: string
 ): Promise<void> {

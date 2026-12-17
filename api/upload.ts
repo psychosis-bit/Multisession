@@ -1,4 +1,3 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { put } from '@vercel/blob';
 
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -15,8 +14,13 @@ function sanitizeFilename(filename: string): string {
   return `${name}.${ext}`;
 }
 
-function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
-  const adminPin = req.headers.get('x-admin-pin');
+function getHeader(request: Request, name: string): string | null {
+  const value = request.headers.get(name);
+  return value;
+}
+
+function checkAdminPin(request: Request): { valid: boolean; status?: number; error?: string } {
+  const adminPin = getHeader(request, 'x-admin-pin');
   const expectedPin = process.env.ADMIN_PIN;
 
   if (!expectedPin) {
@@ -31,35 +35,43 @@ function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; e
   return { valid: true };
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  const pinCheck = checkAdminPin(req);
+export async function POST(request: Request) {
+  const pinCheck = checkAdminPin(request);
   if (!pinCheck.valid) {
-    return res.status(pinCheck.status!).json({ error: pinCheck.error });
+    return new Response(JSON.stringify({ error: pinCheck.error }), {
+      status: pinCheck.status,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   try {
-    const formData = await req.formData();
-    const file = formData.get('file') as File;
+    const formData = await request.formData();
+    const file = formData.get('file') as File | null;
 
     if (!file) {
-      return res.status(400).json({ error: 'No file provided' });
+      return new Response(JSON.stringify({ error: 'No file provided' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     // Validate MIME type
     if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      return res.status(400).json({
+      return new Response(JSON.stringify({
         error: `Invalid file type. Allowed types: ${Array.from(ALLOWED_MIME_TYPES).join(', ')}`,
+      }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
       });
     }
 
     // Validate file size
     if (file.size > MAX_FILE_SIZE) {
-      return res.status(400).json({
+      return new Response(JSON.stringify({
         error: `File too large. Maximum size: ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
+      }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
       });
     }
 
@@ -71,9 +83,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       cacheControlMaxAge: 3600,
     });
 
-    return res.status(200).json({ url: blob.url });
+    return new Response(JSON.stringify({ url: blob.url }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
   } catch (err) {
     console.error('[api/upload] Error:', err);
-    return res.status(500).json({ error: String(err) });
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
+}
+
+// Disable other methods
+export async function GET() {
+  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+    status: 405,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function PUT() {
+  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+    status: 405,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function DELETE() {
+  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+    status: 405,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function PATCH() {
+  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+    status: 405,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }

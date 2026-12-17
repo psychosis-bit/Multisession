@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables } from './_db';
+import { getHeader } from './_headers';
 import { SHOES } from '../src/data/shoes';
+import { randomBytes } from 'node:crypto';
 
 type OrderItemInput = {
   id: string;
@@ -41,7 +43,7 @@ function verifyAdminPin(req: VercelRequest): { ok: true } | { ok: false; status:
       body: { error: 'Server configuration error: ADMIN_PIN not set' },
     };
   }
-  const provided = req.headers.get('x-admin-pin')?.trim();
+  const provided = getHeader(req, 'x-admin-pin')?.trim();
   if (!provided || provided !== adminPin) {
     return { ok: false, status: 401, body: { error: 'Invalid admin PIN' } };
   }
@@ -77,18 +79,18 @@ function toCamelOrderRow(row: {
 }
 
 async function findShoeAuthoritative(
-  sql: ReturnType<typeof getSql>,
+  sql: ReturnType<typeof import('@neondatabase/serverless').neon>,
   shoeId: string
 ): Promise<ShoePriceSize | null> {
   // 1. Authoritative source: Neon public.shoes
   try {
-    const rows = await sql<{ rows: Array<{ price: number; sizes: string[]; sold_out: boolean }[]> }>`
+    const rows = await sql`
       SELECT price, sizes, sold_out
       FROM public.shoes
       WHERE id = ${shoeId}
       LIMIT 1
     `;
-    const row = rows.rows?.[0];
+    const row = rows[0];
     if (row) {
       return {
         price: Number(row.price),
@@ -111,8 +113,7 @@ async function findShoeAuthoritative(
 }
 
 function generateOrderRef(): string {
-  const suffix = crypto
-    .randomBytes(2)
+  const suffix = randomBytes(2)
     .toString('hex')
     .toUpperCase();
   return `KV-2026-${suffix}`;
@@ -204,7 +205,7 @@ export default async function handler(
         const orderRef = generateOrderRef();
         const createdAt = new Date();
 
-        const result = await sql<{ rows: Array<{ created_at: Date }> }>`
+        const result = await sql`
           INSERT INTO public.orders (
             order_ref, customer_name, customer_email, customer_phone,
             shipping_address, items, subtotal, total, status, created_at
@@ -222,7 +223,7 @@ export default async function handler(
           subtotal,
           total,
           status: 'pending',
-          createdAt: result.rows[0]?.created_at ?? createdAt,
+          createdAt: result[0]?.created_at ?? createdAt,
         });
       } catch (dbErr) {
         console.error('[api/orders] POST failed:', dbErr);
@@ -244,15 +245,7 @@ export default async function handler(
             return res.status(400).json({ error: 'orderRef and contact must be strings' });
           }
 
-          const rows = await sql<{ rows: Array<{
-            order_ref: string;
-            items: unknown;
-            total: number;
-            status: string;
-            created_at: Date;
-            customer_email: string | null;
-            customer_phone: string | null;
-          }> }>`
+          const rows = await sql`
             SELECT order_ref, items, total, status, created_at, customer_email, customer_phone
             FROM public.orders
             WHERE order_ref = ${ref}
@@ -263,7 +256,7 @@ export default async function handler(
             LIMIT 1
           `;
 
-          const row = rows.rows?.[0];
+          const row = rows[0];
           if (!row) {
             return res.status(404).json({ error: 'Order not found' });
           }
@@ -283,25 +276,13 @@ export default async function handler(
           return res.status(admin.status).json(admin.body);
         }
 
-        const rows = await sql<{ rows: Array<{
-          id: string;
-          order_ref: string;
-          customer_name: string;
-          customer_email: string | null;
-          customer_phone: string | null;
-          shipping_address: unknown;
-          items: unknown;
-          subtotal: number;
-          total: number;
-          status: string;
-          created_at: Date;
-        }> }>`
+        const rows = await sql`
           SELECT *
           FROM public.orders
           ORDER BY created_at DESC
         `;
 
-        return res.status(200).json(rows.rows.map(toCamelOrderRow));
+        return res.status(200).json(rows.map(toCamelOrderRow));
       } catch (dbErr) {
         console.error('[api/orders] GET failed:', dbErr);
         return res.status(500).json({ error: 'Failed to fetch orders' });
@@ -333,45 +314,21 @@ export default async function handler(
 
         let updated;
         if (body.id) {
-          const result = await sql<{ rows: Array<{
-            id: string;
-            order_ref: string;
-            customer_name: string;
-            customer_email: string | null;
-            customer_phone: string | null;
-            shipping_address: unknown;
-            items: unknown;
-            subtotal: number;
-            total: number;
-            status: string;
-            created_at: Date;
-          }> }>`
+          const result = await sql`
             UPDATE public.orders
             SET status = ${status}
             WHERE id = ${body.id}
             RETURNING *
           `;
-          updated = result.rows?.[0];
+          updated = result[0];
         } else {
-          const result = await sql<{ rows: Array<{
-            id: string;
-            order_ref: string;
-            customer_name: string;
-            customer_email: string | null;
-            customer_phone: string | null;
-            shipping_address: unknown;
-            items: unknown;
-            subtotal: number;
-            total: number;
-            status: string;
-            created_at: Date;
-          }> }>`
+          const result = await sql`
             UPDATE public.orders
             SET status = ${status}
             WHERE order_ref = ${body.orderRef}
             RETURNING *
           `;
-          updated = result.rows?.[0];
+          updated = result[0];
         }
 
         if (!updated) {
