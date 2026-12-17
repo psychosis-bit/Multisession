@@ -32,78 +32,10 @@ function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; e
   return { valid: true };
 }
 
-// Simple multipart form data parser for Vercel Node.js runtime
-async function parseMultipartFormData(req: VercelRequest): Promise<{ fields: Record<string, string>; files: Record<string, { buffer: Buffer; mimetype: string; size: number; name: string }> }> {
-  const contentType = req.headers['content-type'] || '';
-  const boundaryMatch = contentType.match(/boundary=(.+)$/);
-  if (!boundaryMatch) {
-    throw new Error('Missing multipart boundary');
-  }
-  const boundary = boundaryMatch[1];
-
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const body = Buffer.concat(chunks);
-
-  const boundaryBytes = Buffer.from(`\r\n--${boundary}\r\n`);
-
-  const parts: Array<{ headers: Record<string, string>; body: Buffer }> = [];
-  let start = 0;
-
-  while (true) {
-    const partStart = body.indexOf(boundaryBytes, start);
-    if (partStart === -1) break;
-    const partEnd = body.indexOf(boundaryBytes, partStart + boundary.length + 6);
-    if (partEnd === -1) break;
-
-    const part = body.subarray(partStart + boundary.length + 6, partEnd);
-    const headerEnd = part.indexOf('\r\n\r\n');
-    if (headerEnd === -1) continue;
-
-    const headersText = part.subarray(0, headerEnd).toString('utf8');
-    const bodyPart = part.subarray(headerEnd + 4);
-
-    const headers: Record<string, string> = {};
-    for (const line of headersText.split('\r\n')) {
-      const colonIndex = line.indexOf(':');
-      if (colonIndex > 0) {
-        const key = line.slice(0, colonIndex).toLowerCase().trim();
-        const value = line.slice(colonIndex + 1).trim();
-        headers[key] = value;
-      }
-    }
-
-    parts.push({ headers, body: bodyPart });
-    start = partStart + boundary.length + 6;
-  }
-
-  const fields: Record<string, string> = {};
-  const files: Record<string, { buffer: Buffer; mimetype: string; size: number; name: string }> = {};
-
-  for (const part of parts) {
-    const disposition = part.headers['content-disposition'] || '';
-    const nameMatch = disposition.match(/name="([^"]+)"/);
-    const filenameMatch = disposition.match(/filename="([^"]+)"/);
-    const name = nameMatch?.[1];
-    const filename = filenameMatch?.[1];
-
-    if (!name) continue;
-
-    if (filename) {
-      files[name] = {
-        buffer: part.body,
-        mimetype: part.headers['content-type'] || 'application/octet-stream',
-        size: part.body.length,
-        name: filename,
-      };
-    } else {
-      fields[name] = part.body.toString('utf8');
-    }
-  }
-
-  return { fields, files };
+interface UploadBody {
+  fileName: string;
+  contentType: string;
+  fileData: string; // base64
 }
 
 export default async function handler(
@@ -122,29 +54,44 @@ export default async function handler(
 
     try {
       const contentType = req.headers['content-type'] || '';
-      if (!contentType.includes('multipart/form-data')) {
-        return res.status(400).json({ error: 'Content-Type must be multipart/form-data' });
+      if (!contentType.includes('application/json')) {
+        return res.status(400).json({ error: 'Content-Type must be application/json' });
       }
 
-      const formData = await parseMultipartFormData(req);
-      const file = formData.files?.file;
-
-      if (!file) {
-        return res.status(400).json({ error: 'No file provided' });
+      let body: UploadBody;
+      try {
+        const raw = await new Promise<string>((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          req.on('data', (chunk: Buffer) => chunks.push(chunk));
+          req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+          req.on('error', reject);
+        });
+        body = JSON.parse(raw);
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body' });
       }
 
-      if (!file.mimetype || !ALLOWED_MIME_TYPES.has(file.mimetype)) {
-        return res.status(400).json({ error: 'Invalid file type. Allowed types: image/png, image/jpeg, image/webp' });
+      const { fileName, contentType: mimeType, fileData } = body;
+
+      if (!fileName || typeof fileName !== 'string') {
+        return res.status(400).json({ error: 'fileName is required' });
+      }
+      if (!mimeType || !ALLOWED_MIME_TYPES.has(mimeType)) {
+        return res.status(400).json({ error: `Invalid file type. Allowed types: ${Array.from(ALLOWED_MIME_TYPES).join(', ')}` });
+      }
+      if (!fileData || typeof fileData !== 'string') {
+        return res.status(400).json({ error: 'fileData (base64) is required' });
       }
 
-      if (!file.size || file.size > MAX_FILE_SIZE) {
+      const buffer = Buffer.from(fileData, 'base64');
+      if (!buffer.length || buffer.length > MAX_FILE_SIZE) {
         return res.status(400).json({ error: 'File too large. Maximum size: 5MB' });
       }
 
-      const sanitizedName = sanitizeFilename(file.name);
+      const sanitizedName = sanitizeFilename(fileName);
       const path = `shoes/${Date.now()}-${sanitizedName}`;
 
-      const blob = await put(path, file.buffer, {
+      const blob = await put(path, buffer, {
         access: 'public',
         cacheControlMaxAge: 3600,
       });

@@ -370,6 +370,7 @@ export function App() {
 
   // --- Admin State ---
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState(false);
 
   const handleShoePublished = useCallback((newShoe: ShoeItem) => {
     refreshShoes();
@@ -377,11 +378,20 @@ export function App() {
     setIsAdminOpen(false);
   }, [refreshShoes]);
 
+  // When on admin route, suppress storefront rendering and body scroll
+  useEffect(() => {
+    if (isAdminRoute) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [isAdminRoute]);
+
   // --- UI State ---
   const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [isTrackOrderOpen, setIsTrackOrderOpen] = useState(false);
-  const [isAdminRoute, setIsAdminRoute] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((type: ToastItem['type'], message: string) => {
@@ -407,8 +417,10 @@ export function App() {
   // --- Render ---
   return (
     <div className="min-h-screen bg-ink-900 text-white overflow-x-hidden">
-      {/* ===================== NAVBAR ===================== */}
-      <nav className="fixed top-0 left-0 right-0 z-40 bg-ink-900/80 backdrop-blur-xl border-b border-white/5">
+      {!isAdminRoute && (
+        <>
+          {/* ===================== NAVBAR ===================== */}
+          <nav className="fixed top-0 left-0 right-0 z-40 bg-ink-900/80 backdrop-blur-xl border-b border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo */}
@@ -708,6 +720,8 @@ export function App() {
         onAdminOpen={navigateToAdmin}
         onTrackOrderOpen={() => setIsTrackOrderOpen(true)}
       />
+        </>
+      )}
 
       {/* ===================== MODALS & DRAWERS ===================== */}
       <ShoeDetailModal

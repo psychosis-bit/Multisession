@@ -140,15 +140,25 @@ export async function fetchCatalogShoes(): Promise<ShoeItem[]> {
  * Returns the public URL.
  */
 export async function uploadShoeImage(file: File, adminPin: string): Promise<string> {
-  const formData = new FormData();
-  formData.append('file', file);
+  const arrayBuffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const base64 = btoa(binary);
 
   const res = await fetch(`${API_BASE}/upload`, {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       'x-admin-pin': adminPin,
     },
-    body: formData,
+    body: JSON.stringify({
+      fileName: file.name,
+      contentType: file.type,
+      fileData: base64,
+    }),
   });
 
   if (!res.ok) {
