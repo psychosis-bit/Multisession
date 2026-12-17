@@ -49,16 +49,16 @@ function mapRowToShoe(row: ShoeRow): Record<string, unknown> {
   };
 }
 
-function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
-  const adminPin = req.headers.get('x-admin-pin');
-  const expectedPin = process.env.ADMIN_PIN;
+function verifyAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
+  const adminPin = req.headers.get('x-admin-pin')?.trim();
+  const expectedPin = process.env.ADMIN_PIN?.trim();
 
   if (!expectedPin) {
     console.error('[api/shoes] ADMIN_PIN environment variable is not set');
-    return { valid: false, status: 500, error: 'Server configuration error' };
+    return { valid: false, status: 500, error: 'Server configuration error: ADMIN_PIN not set' };
   }
 
-  if (adminPin !== expectedPin) {
+  if (!adminPin || adminPin !== expectedPin) {
     return { valid: false, status: 401, error: 'Invalid admin PIN' };
   }
 
@@ -66,11 +66,9 @@ function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; e
 }
 
 function getIdFromRequest(req: VercelRequest): string | null {
-  // Try query param first
   const queryId = req.query?.id as string | undefined;
   if (queryId) return queryId;
 
-  // Try JSON body
   const body = req.body as { id?: string } | undefined;
   if (body?.id) return body.id;
 
@@ -83,13 +81,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sql = getSql();
 
     if (req.method === 'GET') {
-      const rows = await sql<{ rows: ShoeRow[] }>`SELECT * FROM public.shoes ORDER BY created_at DESC`;
-      const shoes = rows.rows.map(mapRowToShoe);
-      return res.status(200).json(shoes);
+      try {
+        const rows = await sql<{ rows: ShoeRow[] }>`SELECT * FROM public.shoes ORDER BY created_at DESC`;
+        const shoes = rows.rows.map(mapRowToShoe);
+        return res.status(200).json(shoes);
+      } catch (dbErr) {
+        console.error('[api/shoes] Database query failed:', dbErr);
+        return res.status(500).json({ error: 'Failed to fetch shoes from database' });
+      }
     }
 
     // All mutating methods require admin PIN
-    const pinCheck = checkAdminPin(req);
+    const pinCheck = verifyAdminPin(req);
     if (!pinCheck.valid) {
       return res.status(pinCheck.status!).json({ error: pinCheck.error });
     }
@@ -114,25 +117,56 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         soldOut?: boolean;
       };
 
+      // Basic validation
+      if (!shoe.brand || !shoe.model || !shoe.colorway || !shoe.category) {
+        return res.status(400).json({ error: 'Missing required fields: brand, model, colorway, category' });
+      }
+      if (typeof shoe.releaseYear !== 'number' || shoe.releaseYear < 1900 || shoe.releaseYear > new Date().getFullYear() + 1) {
+        return res.status(400).json({ error: 'Invalid releaseYear' });
+      }
+      if (typeof shoe.price !== 'number' || shoe.price < 0) {
+        return res.status(400).json({ error: 'Invalid price: must be a non-negative number' });
+      }
+      if (!shoe.image) {
+        return res.status(400).json({ error: 'Image URL is required' });
+      }
+      if (!shoe.accentColor || !shoe.accentColor.startsWith('#')) {
+        return res.status(400).json({ error: 'Invalid accentColor: must be a hex color' });
+      }
+      if (!Array.isArray(shoe.sizes) || shoe.sizes.length === 0) {
+        return res.status(400).json({ error: 'Sizes must be a non-empty array' });
+      }
+      if (!Array.isArray(shoe.materials) || shoe.materials.length === 0) {
+        return res.status(400).json({ error: 'Materials must be a non-empty array' });
+      }
+      if (!shoe.story) {
+        return res.status(400).json({ error: 'Story is required' });
+      }
+
       const id = shoe.id || `${shoe.brand}-${shoe.model}-${shoe.colorway}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
 
-      const result = await sql<{ rows: ShoeRow[] }>`
-        INSERT INTO public.shoes (
-          id, brand, model, colorway, category, release_year, price,
-          image, accent_color, sizes, materials, story, badge, sku, fit_note, sold_out
-        ) VALUES (
-          ${id}, ${shoe.brand}, ${shoe.model}, ${shoe.colorway}, ${shoe.category},
-          ${shoe.releaseYear}, ${shoe.price}, ${shoe.image}, ${shoe.accentColor},
-          ${shoe.sizes}, ${shoe.materials}, ${shoe.story}, ${shoe.badge || null},
-          ${shoe.sku || null}, ${shoe.fitNote || null}, ${shoe.soldOut || false}
-        )
-        RETURNING *
-      `;
+      try {
+        const result = await sql<{ rows: ShoeRow[] }>`
+          INSERT INTO public.shoes (
+            id, brand, model, colorway, category, release_year, price,
+            image, accent_color, sizes, materials, story, badge, sku, fit_note, sold_out
+          ) VALUES (
+            ${id}, ${shoe.brand}, ${shoe.model}, ${shoe.colorway}, ${shoe.category},
+            ${shoe.releaseYear}, ${shoe.price}, ${shoe.image}, ${shoe.accentColor},
+            ${shoe.sizes}, ${shoe.materials}, ${shoe.story}, ${shoe.badge || null},
+            ${shoe.sku || null}, ${shoe.fitNote || null}, ${shoe.soldOut || false}
+          )
+          RETURNING *
+        `;
 
-      return res.status(201).json(mapRowToShoe(result.rows[0]));
+        return res.status(201).json(mapRowToShoe(result.rows[0]));
+      } catch (dbErr) {
+        console.error('[api/shoes] Insert failed:', dbErr);
+        return res.status(500).json({ error: 'Failed to create shoe listing' });
+      }
     }
 
     if (req.method === 'PATCH') {
@@ -152,26 +186,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       // Check if shoe exists
-      const existing = await sql<{ rows: ShoeRow[] }>`
-        SELECT * FROM public.shoes WHERE id = ${update.id}
-      `;
+      try {
+        const existing = await sql<{ rows: ShoeRow[] }>`
+          SELECT * FROM public.shoes WHERE id = ${update.id}
+        `;
 
-      if (existing.rows.length === 0) {
-        return res.status(404).json({ error: 'Shoe not found' });
+        if (existing.rows.length === 0) {
+          return res.status(404).json({ error: 'Shoe not found' });
+        }
+
+        const current = existing.rows[0];
+
+        const result = await sql<{ rows: ShoeRow[] }>`
+          UPDATE public.shoes SET
+            price = ${update.price ?? current.price},
+            badge = ${update.badge ?? current.badge},
+            sold_out = ${update.soldOut ?? current.sold_out}
+          WHERE id = ${update.id}
+          RETURNING *
+        `;
+
+        return res.status(200).json(mapRowToShoe(result.rows[0]));
+      } catch (dbErr) {
+        console.error('[api/shoes] Update failed:', dbErr);
+        return res.status(500).json({ error: 'Failed to update shoe' });
       }
-
-      const current = existing.rows[0];
-
-      const result = await sql<{ rows: ShoeRow[] }>`
-        UPDATE public.shoes SET
-          price = ${update.price ?? current.price},
-          badge = ${update.badge ?? current.badge},
-          sold_out = ${update.soldOut ?? current.sold_out}
-        WHERE id = ${update.id}
-        RETURNING *
-      `;
-
-      return res.status(200).json(mapRowToShoe(result.rows[0]));
     }
 
     if (req.method === 'DELETE') {
@@ -181,36 +220,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Missing required parameter: id' });
       }
 
-      // Query the row first to get image URL for blob deletion
-      const existing = await sql<{ rows: ShoeRow[] }>`
-        SELECT * FROM public.shoes WHERE id = ${id}
-      `;
+      try {
+        // Query the row first to get image URL for blob deletion
+        const existing = await sql<{ rows: ShoeRow[] }>`
+          SELECT * FROM public.shoes WHERE id = ${id}
+        `;
 
-      if (existing.rows.length === 0) {
-        return res.status(404).json({ error: 'Shoe not found' });
-      }
-
-      const shoe = existing.rows[0];
-
-      // Attempt to delete Vercel Blob image if it's a Vercel Blob URL
-      const imageUrl = shoe.image;
-      if (imageUrl && imageUrl.includes('.blob.vercel-storage.com')) {
-        try {
-          await del(imageUrl);
-        } catch (blobErr) {
-          console.warn('[api/shoes] Non-fatal blob deletion error:', blobErr);
+        if (existing.rows.length === 0) {
+          return res.status(404).json({ error: 'Shoe not found' });
         }
+
+        const shoe = existing.rows[0];
+
+        // Attempt to delete Vercel Blob image if it's a Vercel Blob URL
+        const imageUrl = shoe.image;
+        if (imageUrl && imageUrl.includes('.blob.vercel-storage.com')) {
+          try {
+            await del(imageUrl);
+          } catch (blobErr) {
+            console.warn('[api/shoes] Non-fatal blob deletion error:', blobErr);
+          }
+        }
+
+        // Delete the row
+        await sql`DELETE FROM public.shoes WHERE id = ${id}`;
+
+        return res.status(200).json({ deleted: true, id });
+      } catch (dbErr) {
+        console.error('[api/shoes] Delete failed:', dbErr);
+        return res.status(500).json({ error: 'Failed to delete shoe' });
       }
-
-      // Delete the row
-      await sql`DELETE FROM public.shoes WHERE id = ${id}`;
-
-      return res.status(200).json({ deleted: true, id });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    console.error('[api/shoes] Error:', err);
-    return res.status(500).json({ error: String(err) });
+    const error = err instanceof Error ? err : new Error(String(err));
+    console.error('[api/shoes] Unhandled error:', error.message);
+    return res.status(500).json({ error: error.message });
   }
 }
