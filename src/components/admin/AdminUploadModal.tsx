@@ -111,6 +111,7 @@ export function AdminUploadModal({
       });
 
       if (res.status === 401) {
+        sessionStorage.removeItem('vault_admin_pin');
         setPinError(true);
         return;
       }

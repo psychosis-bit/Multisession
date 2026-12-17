@@ -28,11 +28,10 @@ export interface UploadProgress {
   percentage: number;
 }
 
-export const DEFAULT_ADMIN_PIN = '2026';
 export const AUTH_STORAGE_KEY = 'vault_admin_authenticated';
 
-export function getAdminPin(): string {
-  return (import.meta.env.VITE_ADMIN_PIN as string | undefined) || DEFAULT_ADMIN_PIN;
+export function getAdminPin(): string | undefined {
+  return import.meta.env.VITE_ADMIN_PIN as string | undefined;
 }
 
 export function isAdminAuthenticated(): boolean {

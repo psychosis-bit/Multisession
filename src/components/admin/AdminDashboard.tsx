@@ -25,7 +25,7 @@ import {
   deleteShoeListing,
   type AdminOrder,
 } from '@/services/shoeService';
-import { getAdminPin, isAdminAuthenticated, setAdminAuthenticated } from '@/types/admin';
+import { isAdminAuthenticated, setAdminAuthenticated } from '@/types/admin';
 import AdminUploadModal from './AdminUploadModal';
 import Button from '@/components/ui/Button';
 
@@ -74,7 +74,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     setLoading(true);
     setError(null);
     try {
-      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || getAdminPin();
+      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
       const data = await fetchAdminOrders(pin);
       setOrders(data);
     } catch (err) {
@@ -123,6 +123,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
       });
 
       if (res.status === 401) {
+        sessionStorage.removeItem(ADMIN_PIN_STORAGE_KEY);
         setPinError(true);
         return;
       }
@@ -158,7 +159,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
   const handleStatusChange = async (order: AdminOrder, value: string) => {
     setLoading(true);
     try {
-      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || getAdminPin();
+      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
       await updateOrderStatus(pin, { orderRef: order.orderRef, status: value });
       setOrders((prev) => prev.map((o) => (o.orderRef === order.orderRef ? { ...o, status: value } : o)));
       setSuccess(`Order ${order.orderRef} updated to ${value}`);
@@ -173,7 +174,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
   const handleShoeUpdate = async (shoe: ShoeItem, field: 'price' | 'badge' | 'soldOut', value: string | number | boolean) => {
     setLoading(true);
     try {
-      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || getAdminPin();
+      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
       const payload: { id: string; price?: number; badge?: string; soldOut?: boolean } = { id: shoe.id };
       if (field === 'price') payload.price = Number(value);
       if (field === 'badge') payload.badge = String(value);
@@ -204,7 +205,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     if (!deletingId) return;
     setLoading(true);
     try {
-      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || getAdminPin();
+      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
       await deleteShoeListing(pin, deletingId);
       setShoes((prev) => prev.filter((s) => s.id !== deletingId));
       setSuccess(`Shoe ${deletingId} deleted`);
@@ -249,7 +250,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     setLoading(true);
     setError(null);
     try {
-      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || getAdminPin();
+      const pin = sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
       await deleteShoeListing(pin, deleteConfirmShoe.id);
       setShoes((prev) => prev.filter((s) => s.id !== deleteConfirmShoe.id));
       // Persist to localStorage so the storefront catalog state stays in sync

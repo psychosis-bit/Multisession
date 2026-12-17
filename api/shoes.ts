@@ -2,6 +2,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables, asRows } from './_db.js';
 import { getHeader } from './_headers.js';
 import { del } from '@vercel/blob';
+import { timingSafeEqual, createHash } from 'node:crypto';
+import { rateLimit } from './_rateLimit.js';
 
 interface ShoeRow {
   id: string;
@@ -84,7 +86,12 @@ function verifyAdminPin(req: VercelRequest): { valid: boolean; status?: number; 
     return { valid: false, status: 500, error: 'Server configuration error: ADMIN_PIN not set' };
   }
 
-  if (!adminPin || adminPin !== expectedPin) {
+  // Constant-time comparison to prevent timing attacks. Hash both values to
+  // fixed-length SHA-256 digests before comparing with timingSafeEqual.
+  const expectedHash = createHash('sha256').update(expectedPin).digest();
+  const providedHash = createHash('sha256').update(adminPin ?? '').digest();
+
+  if (!timingSafeEqual(expectedHash, providedHash)) {
     return { valid: false, status: 401, error: 'Invalid admin PIN' };
   }
 
@@ -125,6 +132,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (req.method === 'POST') {
+      // Per-IP rate limiting to throttle rapid shoe creation attempts.
+      const rateLimitResult = rateLimit(req);
+      if (!rateLimitResult.allowed) {
+        res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
+        return res.status(429).json({
+          error: 'Too many requests. Please try again later.',
+          retryAfter: rateLimitResult.retryAfter,
+        });
+      }
+
       const shoe = req.body as {
         id?: string;
         brand: string;
@@ -198,6 +215,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (req.method === 'PATCH') {
+      // Per-IP rate limiting to throttle rapid shoe update attempts.
+      const rateLimitResult = rateLimit(req);
+      if (!rateLimitResult.allowed) {
+        res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
+        return res.status(429).json({
+          error: 'Too many requests. Please try again later.',
+          retryAfter: rateLimitResult.retryAfter,
+        });
+      }
+
       const update = req.body as {
         id: string;
         price?: number;
@@ -241,6 +268,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (req.method === 'DELETE') {
+      // Per-IP rate limiting to throttle rapid shoe deletion attempts.
+      const rateLimitResult = rateLimit(req);
+      if (!rateLimitResult.allowed) {
+        res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
+        return res.status(429).json({
+          error: 'Too many requests. Please try again later.',
+          retryAfter: rateLimitResult.retryAfter,
+        });
+      }
+
       const id = getIdFromRequest(req);
 
       if (!id) {

@@ -1,19 +1,46 @@
 import { put } from '@vercel/blob';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getHeader } from './_headers.js';
+import { timingSafeEqual, createHash, randomUUID } from 'node:crypto';
+import { rateLimit } from './_rateLimit.js';
 
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-function sanitizeFilename(filename: string): string {
-  const ext = filename.split('.').pop()?.toLowerCase() || '';
-  const name = filename
-    .slice(0, -(ext.length + 1))
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .substring(0, 80);
-  return `${name}.${ext}`;
+// Magic-byte signatures for allowed image types.
+// Used to verify that decoded bytes actually match the claimed MIME type,
+// preventing spoofed/mismatched uploads (e.g. a PHP script renamed to .png).
+const MAGIC_BYTES: Record<string, Buffer> = {
+  'image/png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  'image/jpeg': Buffer.from([0xff, 0xd8, 0xff]),
+  'image/webp': Buffer.from([0x52, 0x49, 0x46, 0x46]), // "RIFF"
+};
+
+const WEBP_FOOTER_OFFSET = 8;
+const WEBP_FOOTER = Buffer.from([0x57, 0x45, 0x42, 0x50]); // "WEBP"
+
+const EXTENSION_BY_MIME: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+};
+
+function verifyImageMagicBytes(mimeType: string, buffer: Buffer): boolean {
+  const magic = MAGIC_BYTES[mimeType];
+  if (!magic || buffer.length < magic.length) return false;
+
+  if (mimeType === 'image/webp') {
+    // WebP files start with "RIFF" and contain "WEBP" at offset 8.
+    if (buffer.length < WEBP_FOOTER_OFFSET + WEBP_FOOTER.length) return false;
+    return (
+      buffer.subarray(0, magic.length).equals(magic) &&
+      buffer
+        .subarray(WEBP_FOOTER_OFFSET, WEBP_FOOTER_OFFSET + WEBP_FOOTER.length)
+        .equals(WEBP_FOOTER)
+    );
+  }
+
+  return buffer.subarray(0, magic.length).equals(magic);
 }
 
 function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; error?: string } {
@@ -25,7 +52,12 @@ function checkAdminPin(req: VercelRequest): { valid: boolean; status?: number; e
     return { valid: false, status: 500, error: 'Server configuration error' };
   }
 
-  if (!adminPin || adminPin !== expectedPin) {
+  // Constant-time comparison to prevent timing attacks. Hash both values to
+  // fixed-length SHA-256 digests before comparing with timingSafeEqual.
+  const expectedHash = createHash('sha256').update(expectedPin).digest();
+  const providedHash = createHash('sha256').update(adminPin ?? '').digest();
+
+  if (!timingSafeEqual(expectedHash, providedHash)) {
     return { valid: false, status: 401, error: 'Invalid admin PIN' };
   }
 
@@ -43,6 +75,16 @@ export default async function handler(
   res: VercelResponse
 ) {
   try {
+    // Per-IP rate limiting to throttle rapid upload attempts.
+    const rateLimitResult = rateLimit(req);
+    if (!rateLimitResult.allowed) {
+      res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
+      return res.status(429).json({
+        error: 'Too many requests. Please try again later.',
+        retryAfter: rateLimitResult.retryAfter,
+      });
+    }
+
     const pinCheck = checkAdminPin(req);
     if (!pinCheck.valid) {
       return res.status(pinCheck.status ?? 500).json({ error: pinCheck.error });
@@ -88,8 +130,17 @@ export default async function handler(
         return res.status(400).json({ error: 'File too large. Maximum size: 5MB' });
       }
 
-      const sanitizedName = sanitizeFilename(fileName);
-      const path = `shoes/${Date.now()}-${sanitizedName}`;
+      // Verify decoded bytes actually match the claimed MIME type via magic bytes.
+      if (!verifyImageMagicBytes(mimeType, buffer)) {
+        return res.status(400).json({ error: 'File contents do not match the declared image type.' });
+      }
+
+      // Ignore user-supplied directory paths / raw filenames. Derive the
+      // extension strictly from the verified image type and generate a
+      // randomized filename to prevent path traversal and collisions.
+      const extension = EXTENSION_BY_MIME[mimeType];
+      const randomName = `${randomUUID()}${extension}`;
+      const path = `shoes/${randomName}`;
 
       const blob = await put(path, buffer, {
         access: 'public',

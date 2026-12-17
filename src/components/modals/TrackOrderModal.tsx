@@ -109,6 +109,8 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
           status: data.status as TrackOrderResult['status'],
           items,
         } as TrackOrderResult);
+      } else {
+        setError('Order not found. Please check your order reference and contact details.');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Order not found. Please check your reference and contact details.');

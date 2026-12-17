@@ -2,7 +2,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSql, ensureTables, asRows } from './_db.js';
 import { getHeader } from './_headers.js';
 import { SHOES } from '../src/data/shoes.js';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { rateLimit } from './_rateLimit.js';
 
 type OrderItemInput = {
   id: string;
@@ -48,7 +49,13 @@ function verifyAdminPin(req: VercelRequest): {
     };
   }
   const provided = getHeader(req, 'x-admin-pin')?.trim();
-  if (!provided || provided !== adminPin) {
+
+  // Constant-time comparison to prevent timing attacks. Hash both values to
+  // fixed-length SHA-256 digests before comparing with timingSafeEqual.
+  const expectedHash = createHash('sha256').update(adminPin).digest();
+  const providedHash = createHash('sha256').update(provided ?? '').digest();
+
+  if (!timingSafeEqual(expectedHash, providedHash)) {
     return { ok: false, status: 401, body: { error: 'Invalid admin PIN' } };
   }
   return { ok: true, status: 200, body: { error: '' } };
@@ -153,6 +160,16 @@ export default async function handler(
 
     // ------------------------ POST (public) ------------------------
     if (req.method === 'POST') {
+      // Per-IP rate limiting to throttle rapid order creation attempts.
+      const rateLimitResult = rateLimit(req);
+      if (!rateLimitResult.allowed) {
+        res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
+        return res.status(429).json({
+          error: 'Too many requests. Please try again later.',
+          retryAfter: rateLimitResult.retryAfter,
+        });
+      }
+
       try {
         const body = req.body as {
           customerName?: string;
@@ -162,19 +179,25 @@ export default async function handler(
           items?: unknown;
         };
 
-        const customerName = body.customerName;
-        const customerEmail = body.customerEmail;
-        const customerPhone = body.customerPhone;
+        const customerName = body.customerName?.trim();
+        const customerEmail = body.customerEmail?.trim().toLowerCase();
+        const customerPhone = body.customerPhone?.trim();
         const shippingAddress = body.shippingAddress;
         const items = body.items;
 
-        if (!customerName || typeof customerName !== 'string') {
-          return res.status(400).json({ error: 'customerName is required' });
+        if (!customerName || customerName.length < 1 || customerName.length > 100) {
+          return res.status(400).json({ error: 'customerName is required and must be 1-100 characters' });
         }
         if (!customerEmail && !customerPhone) {
           return res
             .status(400)
             .json({ error: 'customerEmail or customerPhone is required' });
+        }
+        if (customerEmail && (customerEmail.length < 3 || customerEmail.length > 254)) {
+          return res.status(400).json({ error: 'customerEmail must be 3-254 characters' });
+        }
+        if (customerPhone && (customerPhone.length < 3 || customerPhone.length > 50)) {
+          return res.status(400).json({ error: 'customerPhone must be 3-50 characters' });
         }
         if (
           !shippingAddress ||
@@ -183,8 +206,15 @@ export default async function handler(
         ) {
           return res.status(400).json({ error: 'shippingAddress is required' });
         }
+        // Sanitize shippingAddress string length if it is a string.
+        if (typeof shippingAddress === 'string' && shippingAddress.length > 1000) {
+          return res.status(400).json({ error: 'shippingAddress is too long' });
+        }
         if (!Array.isArray(items) || items.length === 0) {
           return res.status(400).json({ error: 'items must be a non-empty array' });
+        }
+        if (items.length > 50) {
+          return res.status(400).json({ error: 'items must not exceed 50 entries' });
         }
 
         const validatedItems: Array<{
@@ -274,13 +304,20 @@ export default async function handler(
             return res.status(400).json({ error: 'orderRef and contact must be strings' });
           }
 
+          // Normalize inputs before querying to avoid broad partial matching.
+          const normalizedRef = ref.trim().toUpperCase();
+          const normalizedContact = con.trim().toLowerCase();
+          if (!normalizedRef || !normalizedContact) {
+            return res.status(400).json({ error: 'orderRef and contact must not be empty' });
+          }
+
           const rows = asRows(await sql`
-            SELECT order_ref, items, total, status, created_at, customer_email, customer_phone
+            SELECT order_ref, items, total, status, created_at
             FROM public.orders
-            WHERE order_ref = ${ref}
+            WHERE order_ref = ${normalizedRef}
               AND (
-                customer_email ILIKE ${con}
-                OR customer_phone ILIKE ${con}
+                lower(customer_email) = ${normalizedContact}
+                OR lower(customer_phone) = ${normalizedContact}
               )
             LIMIT 1
           `);
@@ -290,6 +327,7 @@ export default async function handler(
             return res.status(404).json({ error: 'Order not found' });
           }
 
+          // Return only non-sensitive tracking fields (no customer PII).
           return res.status(200).json({
             orderRef: row.order_ref,
             items: row.items,
