@@ -361,9 +361,9 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-      className="p-8 md:p-12 border-t border-white/5 max-h-[80vh] overflow-y-auto scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700 scroll-pb-10 pb-10"
+      className="flex flex-col overflow-hidden max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl"
     >
-      <div className="mb-8">
+      <div className="shrink-0 p-6 md:p-8 border-b border-white/5 bg-surface">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-2xl font-bold tracking-tighter text-white">
@@ -398,7 +398,10 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
             )}
           </div>
         )}
+      </div>
 
+      {/* Body (scrollable) */}
+      <div className="flex-1 overflow-y-auto px-6 md:p-8 pb-12">
         {/* Items */}
         <div className="mb-8">
           <h4 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-4">Items</h4>
