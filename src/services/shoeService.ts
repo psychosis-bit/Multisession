@@ -31,7 +31,7 @@ export interface AdminOrder {
   customerEmail: string;
   customerPhone?: string;
   shippingAddress: string;
-  items: Array<{ id: string; size: string; quantity: number }>;
+  items: Array<{ id: string; size: string; quantity: number; price?: number }>;
   subtotal: number;
   total: number;
   status: string;

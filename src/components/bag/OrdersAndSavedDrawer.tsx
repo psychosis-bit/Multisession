@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   X,
@@ -24,12 +24,25 @@ export interface OrdersAndSavedDrawerProps {
 }
 
 const ORDER_STATUS: Record<OrderStatus, { label: string; color: string }> = {
-  pending: { label: 'Processing', color: 'text-amber-400 border-amber-400/20 bg-amber-400/10' },
+  pending: { label: 'Pending', color: 'text-amber-400 border-amber-400/20 bg-amber-400/10' },
   confirmed: { label: 'Confirmed', color: 'text-blue-400 border-blue-400/20 bg-blue-400/10' },
   shipped: { label: 'Shipped', color: 'text-cyan-400 border-cyan-400/20 bg-cyan-400/10' },
   delivered: { label: 'Delivered', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10' },
   cancelled: { label: 'Cancelled', color: 'text-rose-400 border-rose-400/20 bg-rose-400/10' },
 };
+
+function loadOrdersFromStorage(): Order[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const history = raw ? (JSON.parse(raw) as Order[]) : [];
+    history.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+    return history;
+  } catch {
+    return [];
+  }
+}
 
 export function OrdersAndSavedDrawer({
   isOpen,
@@ -43,18 +56,33 @@ export function OrdersAndSavedDrawer({
   const [orders, setOrders] = useState<Order[]>([]);
 
   // Load orders from localStorage
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const history = raw ? (JSON.parse(raw) as Order[]) : [];
-      history.sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-      setOrders(history);
-    } catch {
-      setOrders([]);
-    }
+  const loadOrders = useCallback(() => {
+    setOrders(loadOrdersFromStorage());
   }, []);
+
+  // Load orders on mount
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  // Listen for storage changes from other tabs/windows (or same tab via App.handleOrderComplete)
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        loadOrders();
+      }
+    };
+    // Also listen for a custom event we'll dispatch from App.tsx
+    const handleCustomStorageChange = () => {
+      loadOrders();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('vault-order-history-updated', handleCustomStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('vault-order-history-updated', handleCustomStorageChange);
+    };
+  }, [loadOrders]);
 
   const ordersAnimated = useMemo(
     () =>
@@ -171,22 +199,28 @@ export function OrdersAndSavedDrawer({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                               <span className="text-sm font-bold text-white">{order.id}</span>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.color || ORDER_STATUS.delivered.color}`}>
-                                {ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.label || ORDER_STATUS.delivered.label}
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.color || ORDER_STATUS.pending.color}`}>
+                                {ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.label || ORDER_STATUS.pending.label}
                               </span>
                             </div>
                             <p className="text-xs text-muted mb-2">
-                              {new Date(order.createdAt).toLocaleDateString(undefined, {
-                                year: 'numeric',
-                                month: 'short',
-                                day: 'numeric',
-                              })}
+                              {(() => {
+                                try {
+                                  return new Date(order.createdAt).toLocaleDateString(undefined, {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric',
+                                  });
+                                } catch {
+                                  return 'Unknown date';
+                                }
+                              })()}
                             </p>
                             <div className="flex gap-2 overflow-hidden">
                               {order.items.slice(0, 3).map((item) => (
                                 <img
                                   key={`${item.shoe.id}-${item.size}`}
-                                  src={item.shoe.image}
+                                  src={item.shoe.image ?? ''}
                                   alt={item.shoe.model ?? ''}
                                   className="w-8 h-8 rounded-lg object-cover bg-surface border border-white/10"
                                 />
@@ -199,7 +233,7 @@ export function OrdersAndSavedDrawer({
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-2">
-                            <span className="text-sm font-bold text-white">${order.total.toFixed(2)}</span>
+                            <span className="text-sm font-bold text-white">${(order.total ?? 0).toFixed(2)}</span>
                             {onReorderOrder && (
                               <button
                                 onClick={(e) => {
@@ -245,7 +279,7 @@ export function OrdersAndSavedDrawer({
                           className="flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur"
                         >
                           <img
-                            src={shoe.image}
+                            src={shoe.image ?? ''}
                             alt={shoe.model ?? ''}
                             className="w-14 h-14 rounded-xl object-cover bg-surface border border-white/10"
                           />

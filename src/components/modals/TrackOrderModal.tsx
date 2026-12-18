@@ -9,9 +9,7 @@ import {
   Clock,
   Truck,
   Mail,
-  Phone,
   MapPin,
-  Package as PackageIcon,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -20,6 +18,7 @@ import { modalContent } from '@/styles/motion';
 import { trackCustomerOrder } from '@/services/shoeService';
 import type { ShoeItem } from '@/types/shoe';
 
+/** Mapped order for display in the modal */
 interface TrackOrderResult {
   orderRef: string;
   status: 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
@@ -27,9 +26,10 @@ interface TrackOrderResult {
     shoe: ShoeItem;
     size: string;
     quantity: number;
+    price: number;
   }>;
-  subtotal: number;
   total: number;
+  subtotal: number;
   createdAt: string;
   shippingAddress?: string;
   customerEmail?: string;
@@ -50,6 +50,35 @@ const STATUS_CONFIG: Record<TrackOrderResult['status'], { label: string; color: 
   DELIVERED: { label: 'Delivered', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10', icon: <CheckCircle2 className="w-3 h-3" /> },
   CANCELLED: { label: 'Cancelled', color: 'text-rose-400 border-rose-400/20 bg-rose-400/10', icon: <AlertCircle className="w-3 h-3" /> },
 };
+
+const DEFAULT_ACCENT = '#c8ff00';
+
+function safeParseDate(dateString: string): Date | null {
+  try {
+    const d = new Date(dateString);
+    return isNaN(d.getTime()) ? null : d;
+  } catch {
+    return null;
+  }
+}
+
+function formatDateSafe(dateString: string): string {
+  const d = safeParseDate(dateString);
+  if (!d) return 'Unknown date';
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function formatDateShortSafe(dateString: string): string {
+  const d = safeParseDate(dateString);
+  if (!d) return 'Unknown date';
+  return d.toLocaleDateString();
+}
+
+function toNumber(value: number | string | undefined): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return Number(value) || 0;
+  return 0;
+}
 
 export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
   const [orderRef, setOrderRef] = useState('');
@@ -87,8 +116,8 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
       const data = await trackCustomerOrder(ref, con);
       if (data) {
         // Map AdminOrder to TrackOrderResult with proper status typing
-        // AdminOrder items have { id, size, quantity } - create shoe objects
-        const items = data.items.map(item => ({
+        // AdminOrder items have { id, size, quantity, price } - create shoe objects
+        const items = data.items.map((item) => ({
           shoe: {
             id: item.id,
             brand: 'Unknown',
@@ -96,20 +125,24 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
             colorway: '',
             category: 'Sneakers' as const,
             releaseYear: new Date().getFullYear(),
-            price: 0,
+            price: toNumber(item.price),
             image: '',
-            accentColor: '#c8ff00',
+            accentColor: DEFAULT_ACCENT,
             sizes: [],
             materials: [],
             story: '',
           } as ShoeItem,
-          size: item.size,
-          quantity: item.quantity,
+          size: item.size ?? '',
+          quantity: typeof item.quantity === 'number' ? item.quantity : 1,
+          price: toNumber(item.price),
         }));
         setResult({
           ...data,
-          status: data.status as TrackOrderResult['status'],
+          status: (data.status?.toUpperCase() ?? 'PENDING') as TrackOrderResult['status'],
           items,
+          total: toNumber(data.total),
+          subtotal: toNumber(data.subtotal ?? data.total),
+          createdAt: data.createdAt ?? new Date().toISOString(),
         } as TrackOrderResult);
       } else {
         setError('Order not found. Please check your order reference and contact details.');
@@ -179,7 +212,7 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm font-medium text-white">
-                  <PackageIcon className="w-4 h-4 text-white/50" /> Order Reference
+                  <Package className="w-4 h-4 text-white/50" /> Order Reference
                 </label>
                 <input
                   type="text"
@@ -240,6 +273,8 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
   const statusKey = (order.status ?? 'pending').toUpperCase() as TrackOrderResult['status'];
   const statusConfig = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.PENDING;
 
+  const safeItems = Array.isArray(order.items) ? order.items : [];
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -254,7 +289,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
               Order {order.orderRef}
             </h3>
             <p className="text-muted text-sm mt-1">
-              Placed {new Date(order.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+              Placed {formatDateSafe(order.createdAt)}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -278,7 +313,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
               </button>
             </div>
             {order.estimatedDelivery && (
-              <p className="text-xs text-muted/70 mt-2">Estimated delivery: {new Date(order.estimatedDelivery).toLocaleDateString()}</p>
+              <p className="text-xs text-muted/70 mt-2">Estimated delivery: {formatDateShortSafe(order.estimatedDelivery)}</p>
             )}
           </div>
         )}
@@ -287,21 +322,21 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
         <div className="mb-8">
           <h4 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-4">Items</h4>
           <div className="space-y-4">
-            {order.items.map((item, i) => (
+            {safeItems.map((item, i) => (
               <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
                 <img
-                  src={item.shoe.image}
-                  alt={item.shoe.model}
+                  src={item.shoe.image || '/vite.svg'}
+                  alt={item.shoe.model ?? 'Unknown model'}
                   className="w-16 h-16 rounded-xl object-cover bg-surface border border-white/10"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold tracking-wider text-white/50 uppercase mb-1">
-                    {item.shoe.brand}
+                    {item.shoe.brand ?? 'Unknown'}
                   </div>
-                  <div className="text-sm font-semibold text-white truncate">{item.shoe.model}</div>
-                  <div className="text-xs text-muted mt-1">{item.shoe.colorway} • Size {item.size} × {item.quantity}</div>
+                  <div className="text-sm font-semibold text-white truncate">{item.shoe.model ?? 'Unknown model'}</div>
+                  <div className="text-xs text-muted mt-1">{item.shoe.colorway ?? ''} • Size {item.size} × {item.quantity}</div>
                 </div>
-                <span className="text-sm font-bold text-white">${(item.shoe.price * item.quantity).toFixed(2)}</span>
+                <span className="text-sm font-bold text-white">${toNumber(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))}
           </div>
@@ -313,7 +348,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
           <div className="space-y-3 mb-6">
             <div className="flex justify-between text-sm">
               <span className="text-white/60">Subtotal</span>
-              <span className="text-white">${order.subtotal.toFixed(2)}</span>
+              <span className="text-white">${toNumber(order.subtotal).toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-white/60">Shipping</span>
@@ -321,7 +356,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
             </div>
             <div className="border-t border-white/10 pt-4 flex justify-between text-base font-bold text-white">
               <span>Total</span>
-              <span>${order.total.toFixed(2)}</span>
+              <span>${toNumber(order.total).toFixed(2)}</span>
             </div>
           </div>
 
@@ -349,7 +384,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
                 )}
                 {order.customerPhone && (
                   <span className="flex items-center gap-1">
-                    <Phone className="w-3 h-3" /> {order.customerPhone}
+                    <span>📞</span> {order.customerPhone}
                   </span>
                 )}
               </div>

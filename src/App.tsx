@@ -28,6 +28,7 @@ import { AdminUploadModal } from '@/components/admin/AdminUploadModal';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { TrackOrderModal } from '@/components/modals/TrackOrderModal';
 import { saveOrderToSupabase, type ServerOrderReceipt } from '@/services/shoeService';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 // ============================================
 // Types & Constants
@@ -374,6 +375,8 @@ export function App() {
           createdAt: order.createdAt,
         };
         localStorage.setItem('vault_order_history', JSON.stringify([newOrder, ...history]));
+        // Dispatch custom event so OrdersAndSavedDrawer (if open) picks up the change immediately
+        window.dispatchEvent(new CustomEvent('vault-order-history-updated'));
       } catch {
         // Ignore localStorage write failures
       }
@@ -450,9 +453,10 @@ export function App() {
 
   // --- Render ---
   return (
-    <div className="min-h-screen bg-ink-900 text-white overflow-x-hidden">
-      {!isAdminRoute && (
-        <>
+    <ErrorBoundary>
+      <div className="min-h-screen bg-ink-900 text-white overflow-x-hidden">
+        {!isAdminRoute && (
+          <>
           {/* ===================== NAVBAR ===================== */}
           <nav className="fixed top-0 left-0 right-0 z-40 bg-ink-900/80 backdrop-blur-xl border-b border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -929,6 +933,7 @@ export function App() {
         </motion.div>
       )}
     </div>
+  </ErrorBoundary>
   );
 }
 
