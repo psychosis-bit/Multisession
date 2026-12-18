@@ -171,8 +171,8 @@ export function OrdersAndSavedDrawer({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                               <span className="text-sm font-bold text-white">{order.id}</span>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS[order.status]?.color || ORDER_STATUS.delivered.color}`}>
-                                {ORDER_STATUS[order.status]?.label || ORDER_STATUS.delivered.label}
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.color || ORDER_STATUS.delivered.color}`}>
+                                {ORDER_STATUS[(order.status ?? 'pending').toLowerCase() as OrderStatus]?.label || ORDER_STATUS.delivered.label}
                               </span>
                             </div>
                             <p className="text-xs text-muted mb-2">

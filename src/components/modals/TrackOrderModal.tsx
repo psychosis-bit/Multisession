@@ -75,14 +75,16 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orderRef.trim() || !contact.trim()) return;
+    const ref = orderRef.trim();
+    const con = contact.trim();
+    if (!ref || !con) return;
 
     setIsSearching(true);
     setError(null);
     setResult(null);
 
     try {
-      const data = await trackCustomerOrder(orderRef.trim(), contact.trim());
+      const data = await trackCustomerOrder(ref, con);
       if (data) {
         // Map AdminOrder to TrackOrderResult with proper status typing
         // AdminOrder items have { id, size, quantity } - create shoe objects
@@ -235,7 +237,8 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
 }
 
 function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onNewSearch: () => void }) {
-  const statusConfig = STATUS_CONFIG[order.status];
+  const statusKey = (order.status ?? 'pending').toUpperCase() as TrackOrderResult['status'];
+  const statusConfig = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.PENDING;
 
   return (
     <motion.div
