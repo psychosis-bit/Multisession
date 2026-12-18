@@ -40,20 +40,6 @@ interface TrackOrderResult {
   estimatedDelivery?: string;
 }
 
-/** Local catalog lookup for client-side fallback with case-insensitive slug matching */
-function findShoeLocal(shoeId: string): ShoeItem | undefined {
-  // Try exact id match first
-  let localShoe = LOCAL_SHOES.find(s => s.id === shoeId);
-  if (localShoe) return localShoe;
-  
-  // Fallback: case-insensitive slug match on model or id
-  function slugify(str: string): string {
-    return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  }
-  const targetSlug = slugify(shoeId);
-  return LOCAL_SHOES.find(s => slugify(s.model) === targetSlug || slugify(s.id) === targetSlug);
-}
-
 /** Normalize a shoe ID/slug for matching - handles variations like extra hyphens, prefixes */
 function normalizeShoeKey(key: string): string {
   return key
@@ -78,21 +64,23 @@ function hydrateItem(apiItem: {
   image?: string; 
   accentColor?: string 
 }): { shoe: ShoeItem; size: string; quantity: number; price: number } {
-  // Try multiple possible keys for matching
+  // Collect every possible ID/slug field from the API item
   const candidateKeys = [
     apiItem.id,
     apiItem.shoeId,
     apiItem.slug,
     apiItem.productId,
   ].filter(Boolean) as string[];
-  
+
   let localShoe: ShoeItem | undefined;
+
+  // 1) Try exact ID match against LOCAL_SHOES
   for (const key of candidateKeys) {
-    localShoe = findShoeLocal(key);
+    localShoe = LOCAL_SHOES.find(s => s.id === key);
     if (localShoe) break;
   }
-  
-  // If still not found, try normalized matching against all shoes
+
+  // 2) Try case-insensitive slug match on both id and model
   if (!localShoe && candidateKeys.length > 0) {
     const normalizedKeys = candidateKeys.map(normalizeShoeKey);
     for (const shoe of LOCAL_SHOES) {
@@ -104,14 +92,14 @@ function hydrateItem(apiItem: {
       }
     }
   }
-  
+
   const brand = apiItem.brand ?? localShoe?.brand ?? 'Unknown';
-  const model = apiItem.model ?? localShoe?.model ?? candidateKeys[0] ?? 'Unknown';
+  const model = apiItem.model ?? localShoe?.model ?? (candidateKeys[0] ?? 'Unknown');
   const colorway = apiItem.colorway ?? localShoe?.colorway ?? '';
   const image = apiItem.image ?? localShoe?.image ?? '';
   const accentColor = apiItem.accentColor ?? localShoe?.accentColor ?? '#c8ff00';
   const price = typeof apiItem.price === 'number' ? apiItem.price : (localShoe?.price ?? 0);
-  
+
   const shoe: ShoeItem = {
     id: candidateKeys[0] ?? 'unknown',
     brand,
@@ -129,7 +117,7 @@ function hydrateItem(apiItem: {
     sku: localShoe?.sku,
     fitNote: localShoe?.fitNote,
   };
-  
+
   return {
     shoe,
     size: apiItem.size ?? '',
@@ -259,13 +247,13 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
           initial="initial"
           animate="enter"
           exit="exit"
-          className="relative w-full max-w-3xl max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-full max-w-3xl max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-y-auto flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close button */}
           <button
             onClick={onClose}
-            className="absolute top-6 right-6 z-30 w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/20 text-white flex items-center justify-center hover:bg-white/20 transition-all"
+            className="sticky top-4 z-20 w-10 h-10 rounded-full bg-white/10 backdrop-blur border border-white/20 text-white flex items-center justify-center hover:bg-white/20 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
@@ -361,7 +349,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-      className="flex flex-col overflow-hidden max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl"
+      className="flex flex-col rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl"
     >
       <div className="shrink-0 p-6 md:p-8 border-b border-white/5 bg-surface">
         <div className="flex items-center justify-between mb-6">
@@ -400,8 +388,8 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
         )}
       </div>
 
-      {/* Body (scrollable) */}
-      <div className="flex-1 overflow-y-auto px-6 md:p-8 pb-12">
+      {/* Body */}
+      <div className="flex-1 px-6 md:p-8 pb-12">
         {/* Items */}
         <div className="mb-8">
           <h4 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-4">Items</h4>
