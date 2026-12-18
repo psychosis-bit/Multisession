@@ -356,7 +356,18 @@ export default async function handler(
           }
 
           // Hydrate items with full shoe metadata from catalog
-          const rawItems = row.items as Array<{ id: string; size: string; quantity: number; price?: number }> || [];
+          const rawItems = row.items as Array<{ 
+            id: string;
+            shoeId?: string; 
+            slug?: string; 
+            productId?: string;
+            size: string; 
+            quantity: number; 
+            price?: number 
+          }> || [];
+          
+          // Debug log for debugging hydration issues
+          console.log('[api/orders] Raw items from DB:', JSON.stringify(rawItems, null, 2));
           
           // Also fetch all shoes to support case-insensitive slug matching
           interface ShoeRow {
@@ -379,13 +390,60 @@ export default async function handler(
               .replace(/^-+|-+$/g, '');
           }
           
-          // Build lookup map by id AND by slugified model
+          // Normalize key for flexible matching
+          function normalizeKey(key: string): string {
+            return key
+              .toLowerCase()
+              .replace(/^product-|^shoe-|^item-/, '')
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '');
+          }
+          
+          // Build lookup maps
           const shoeById = new Map(allShoeRows.map(s => [s.id, s]));
           const shoeBySlug = new Map(allShoeRows.map(s => [slugifyModel(s.model), s]));
+          // Also map by normalized id for flexible matching
+          const shoeByNormId = new Map(allShoeRows.map(s => [normalizeKey(s.id), s]));
           
           const hydratedItems = rawItems.map(item => {
-            // Try exact id match first, then case-insensitive slug match
-            const shoe = shoeById.get(item.id) ?? shoeBySlug.get(slugifyModel(item.id));
+            // Collect all possible keys from the item
+            const candidateKeys = [
+              item.id,
+              item.shoeId,
+              item.slug,
+              item.productId,
+            ].filter(Boolean) as string[];
+            
+            let shoe: ShoeRow | undefined;
+            
+            // Try exact id match first
+            for (const key of candidateKeys) {
+              shoe = shoeById.get(key);
+              if (shoe) break;
+            }
+            
+            // Try slugified model match
+            if (!shoe) {
+              for (const key of candidateKeys) {
+                shoe = shoeBySlug.get(slugifyModel(key));
+                if (shoe) break;
+              }
+            }
+            
+            // Try normalized id matching
+            if (!shoe) {
+              for (const key of candidateKeys) {
+                const normKey = normalizeKey(key);
+                shoe = shoeByNormId.get(normKey);
+                if (shoe) break;
+                
+                // Also try normalized key against slug map
+                const slugKey = slugifyModel(key);
+                shoe = shoeBySlug.get(normalizeKey(slugKey));
+                if (shoe) break;
+              }
+            }
+            
             return {
               id: item.id,
               size: item.size,

@@ -46,7 +46,7 @@ function findShoeLocal(shoeId: string): ShoeItem | undefined {
   let localShoe = LOCAL_SHOES.find(s => s.id === shoeId);
   if (localShoe) return localShoe;
   
-  // Fallback: case-insensitive slug match on model
+  // Fallback: case-insensitive slug match on model or id
   function slugify(str: string): string {
     return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   }
@@ -54,18 +54,66 @@ function findShoeLocal(shoeId: string): ShoeItem | undefined {
   return LOCAL_SHOES.find(s => slugify(s.model) === targetSlug || slugify(s.id) === targetSlug);
 }
 
+/** Normalize a shoe ID/slug for matching - handles variations like extra hyphens, prefixes */
+function normalizeShoeKey(key: string): string {
+  return key
+    .toLowerCase()
+    .replace(/^product-|^shoe-|^item-/, '') // strip common prefixes
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 /** Hydrate an API item with full shoe metadata (API first, local fallback with case-insensitive slug matching) */
-function hydrateItem(apiItem: { id: string; size: string; quantity: number; price?: number; brand?: string; model?: string; colorway?: string; image?: string; accentColor?: string }): { shoe: ShoeItem; size: string; quantity: number; price: number } {
-  const localShoe = findShoeLocal(apiItem.id);
+function hydrateItem(apiItem: { 
+  id?: string; 
+  shoeId?: string; 
+  slug?: string; 
+  productId?: string;
+  size: string; 
+  quantity: number; 
+  price?: number; 
+  brand?: string; 
+  model?: string; 
+  colorway?: string; 
+  image?: string; 
+  accentColor?: string 
+}): { shoe: ShoeItem; size: string; quantity: number; price: number } {
+  // Try multiple possible keys for matching
+  const candidateKeys = [
+    apiItem.id,
+    apiItem.shoeId,
+    apiItem.slug,
+    apiItem.productId,
+  ].filter(Boolean) as string[];
+  
+  let localShoe: ShoeItem | undefined;
+  for (const key of candidateKeys) {
+    localShoe = findShoeLocal(key);
+    if (localShoe) break;
+  }
+  
+  // If still not found, try normalized matching against all shoes
+  if (!localShoe && candidateKeys.length > 0) {
+    const normalizedKeys = candidateKeys.map(normalizeShoeKey);
+    for (const shoe of LOCAL_SHOES) {
+      const shoeIdNorm = normalizeShoeKey(shoe.id);
+      const shoeModelNorm = normalizeShoeKey(shoe.model);
+      if (normalizedKeys.some(k => k === shoeIdNorm || k === shoeModelNorm || k.includes(shoeIdNorm) || shoeIdNorm.includes(k))) {
+        localShoe = shoe;
+        break;
+      }
+    }
+  }
+  
   const brand = apiItem.brand ?? localShoe?.brand ?? 'Unknown';
-  const model = apiItem.model ?? localShoe?.model ?? apiItem.id;
+  const model = apiItem.model ?? localShoe?.model ?? candidateKeys[0] ?? 'Unknown';
   const colorway = apiItem.colorway ?? localShoe?.colorway ?? '';
   const image = apiItem.image ?? localShoe?.image ?? '';
   const accentColor = apiItem.accentColor ?? localShoe?.accentColor ?? '#c8ff00';
   const price = typeof apiItem.price === 'number' ? apiItem.price : (localShoe?.price ?? 0);
   
   const shoe: ShoeItem = {
-    id: apiItem.id,
+    id: candidateKeys[0] ?? 'unknown',
     brand,
     model,
     colorway,
@@ -313,7 +361,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-      className="p-8 md:p-12 border-t border-white/5 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700"
+      className="p-8 md:p-12 border-t border-white/5 max-h-[80vh] overflow-y-auto scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700 scroll-pb-10 pb-10"
     >
       <div className="mb-8">
         <div className="flex items-center justify-between mb-6">
@@ -385,7 +433,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
         </div>
 
         {/* Order Summary */}
-        <Card className="p-6 mb-8">
+        <Card className="p-6 mb-10">
           <h4 className="text-xs font-bold tracking-widest text-white/70 uppercase mb-4">Order Summary</h4>
           <div className="space-y-3 mb-6">
             <div className="flex justify-between text-sm">
