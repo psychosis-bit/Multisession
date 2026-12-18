@@ -40,12 +40,21 @@ interface TrackOrderResult {
   estimatedDelivery?: string;
 }
 
-/** Local catalog lookup for client-side fallback */
+/** Local catalog lookup for client-side fallback with case-insensitive slug matching */
 function findShoeLocal(shoeId: string): ShoeItem | undefined {
-  return LOCAL_SHOES.find(s => s.id === shoeId);
+  // Try exact id match first
+  let localShoe = LOCAL_SHOES.find(s => s.id === shoeId);
+  if (localShoe) return localShoe;
+  
+  // Fallback: case-insensitive slug match on model
+  function slugify(str: string): string {
+    return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  const targetSlug = slugify(shoeId);
+  return LOCAL_SHOES.find(s => slugify(s.model) === targetSlug || slugify(s.id) === targetSlug);
 }
 
-/** Hydrate an API item with full shoe metadata (API first, local fallback) */
+/** Hydrate an API item with full shoe metadata (API first, local fallback with case-insensitive slug matching) */
 function hydrateItem(apiItem: { id: string; size: string; quantity: number; price?: number; brand?: string; model?: string; colorway?: string; image?: string; accentColor?: string }): { shoe: ShoeItem; size: string; quantity: number; price: number } {
   const localShoe = findShoeLocal(apiItem.id);
   const brand = apiItem.brand ?? localShoe?.brand ?? 'Unknown';
@@ -202,7 +211,7 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
           initial="initial"
           animate="enter"
           exit="exit"
-          className="relative w-full max-w-2xl max-h-[85vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-full max-w-3xl max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close button */}
@@ -304,7 +313,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-      className="p-8 md:p-12 border-t border-white/5 max-h-[65vh] overflow-y-auto"
+      className="p-8 md:p-12 border-t border-white/5 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700"
     >
       <div className="mb-8">
         <div className="flex items-center justify-between mb-6">

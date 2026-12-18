@@ -358,18 +358,34 @@ export default async function handler(
           // Hydrate items with full shoe metadata from catalog
           const rawItems = row.items as Array<{ id: string; size: string; quantity: number; price?: number }> || [];
           
-          // Fetch full shoe metadata for each item
-          const shoeIds = [...new Set(rawItems.map(item => item.id))];
-          const shoeRows = shoeIds.length > 0 ? asRows(await sql`
+          // Also fetch all shoes to support case-insensitive slug matching
+          interface ShoeRow {
+            id: string;
+            brand: string;
+            model: string;
+            colorway: string;
+            image: string;
+            accent_color: string;
+          }
+          const allShoeRows = asRows(await sql`
             SELECT id, brand, model, colorway, image, accent_color
             FROM public.shoes
-            WHERE id = ANY(${shoeIds})
-          `) : [];
+          `) as unknown as ShoeRow[];
           
-          const shoeMap = new Map(shoeRows.map(s => [s.id, s]));
+          function slugifyModel(model: string): string {
+            return model
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '');
+          }
+          
+          // Build lookup map by id AND by slugified model
+          const shoeById = new Map(allShoeRows.map(s => [s.id, s]));
+          const shoeBySlug = new Map(allShoeRows.map(s => [slugifyModel(s.model), s]));
           
           const hydratedItems = rawItems.map(item => {
-            const shoe = shoeMap.get(item.id);
+            // Try exact id match first, then case-insensitive slug match
+            const shoe = shoeById.get(item.id) ?? shoeBySlug.get(slugifyModel(item.id));
             return {
               id: item.id,
               size: item.size,

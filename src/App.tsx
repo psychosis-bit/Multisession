@@ -656,10 +656,10 @@ export function App() {
             </motion.button>
           </motion.div>
 
-          {/* Scroll indicator */}
+          {/* Scroll indicator - integrated in flow below CTAs, hidden on short viewports */}
           <motion.div
             variants={heroScrollIndicator}
-            className="absolute bottom-16 left-1/2 -translate-x-1/2 mt-4 flex flex-col items-center gap-3 text-muted/60"
+            className="mt-12 flex flex-col items-center gap-3 text-muted/60 hidden md:block"
           >
             <motion.div
               animate={{ y: [0, 8, 0] }}
