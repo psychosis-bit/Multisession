@@ -315,18 +315,26 @@ export default async function handler(
 
           // Normalize inputs before querying to avoid broad partial matching.
           const normalizedRef = ref.trim().toUpperCase();
-          const normalizedContact = normalizePhone(con);
-          if (!normalizedRef || !normalizedContact) {
+          const contactTrimmed = con.trim();
+          if (!normalizedRef || !contactTrimmed) {
             return res.status(400).json({ error: 'orderRef and contact must not be empty' });
           }
+
+          // Determine whether the contact is an email address or a phone number,
+          // and normalize each against the corresponding stored column.
+          // POST stores customer_email lowercased and customer_phone via normalizePhone(),
+          // so lookup must mirror that per-channel normalization.
+          const isEmail = contactTrimmed.includes('@');
+          const normalizedContact = isEmail
+            ? contactTrimmed.toLowerCase()
+            : normalizePhone(contactTrimmed);
 
           const rows = asRows(await sql`
             SELECT order_ref, items, total, status, created_at
             FROM public.orders
             WHERE order_ref = ${normalizedRef}
               AND (
-                lower(customer_email) = ${normalizedContact}
-                OR lower(customer_phone) = ${normalizedContact}
+                ${isEmail ? 'lower(customer_email) = ' : 'lower(customer_phone) = '}${normalizedContact}
               )
             LIMIT 1
           `);

@@ -217,7 +217,7 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
               variant="primary"
               size="lg"
               loading={isSearching}
-              className="w-full"
+              className="w-full bg-white text-ink-900 hover:bg-white/90 disabled:bg-white/15 disabled:text-ink-900/50"
               disabled={isSearching}
             >
               <Search className="w-4 h-4 mr-2" />
