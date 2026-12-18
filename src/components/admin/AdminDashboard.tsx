@@ -48,9 +48,10 @@ const BADGE_OPTIONS: { value: string; label: string }[] = [
 
 export interface AdminDashboardProps {
   onBack: () => void;
+  onCatalogMutated?: () => void;
 }
 
-export function AdminDashboard({ onBack }: AdminDashboardProps) {
+export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps) {
   const [authenticated, setAuthenticated] = useState<boolean>(isAdminAuthenticated());
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -192,6 +193,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
       await updateShoeListing(pin, payload);
       setSuccess(`Shoe ${shoe.id} updated`);
       setTimeout(() => setSuccess(null), 3000);
+      onCatalogMutated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update shoe');
     } finally {
@@ -264,6 +266,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
       setDeleteConfirmShoe(null);
       setDeleteConfirmOpen(false);
       setTimeout(() => setSuccess(null), 3000);
+      onCatalogMutated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete shoe');
     } finally {
@@ -281,6 +284,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
     setUploadModalOpen(false);
     setSuccess(`Published ${newShoe.brand} ${newShoe.model}`);
     setTimeout(() => setSuccess(null), 3000);
+    onCatalogMutated?.();
   };
 
   const filteredDeleteShoes = shoes.filter(

@@ -667,6 +667,21 @@ export function App() {
         />
       </section>
 
+      {/* ===================== BRUTALIST TELEMETRY BAR ===================== */}
+      <section className="relative w-full px-4 py-6 border-b border-white/10 bg-ink-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="font-mono text-[10px] sm:text-xs font-bold tracking-widest text-white uppercase">
+              ARCHIVE INDEX: <span className="tabular-nums">{allShoes.length}</span> PAIRS&nbsp;//&nbsp;VERIFIED AUTHENTICITY&nbsp;//&nbsp;WORLDWIDE DISPATCH
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted/60 font-mono uppercase">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Vault online</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ===================== CATALOG SECTION ===================== */}
       <section id="catalog" className="relative w-full px-4 py-12">
         <div className="max-w-7xl mx-auto">
@@ -793,7 +808,10 @@ export function App() {
       />
 
       {isAdminRoute && (
-        <AdminDashboard onBack={navigateBack} />
+        <AdminDashboard
+          onBack={navigateBack}
+          onCatalogMutated={refreshShoes}
+        />
       )}
 
       {/* Toast notifications */}

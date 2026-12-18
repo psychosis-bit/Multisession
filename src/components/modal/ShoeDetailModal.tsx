@@ -169,7 +169,7 @@ export function ShoeDetailModal({
               {s.model ?? ''}
             </h1>
             <p className="text-muted text-sm mb-6">
-              {s.colorway} • {s.releaseYear}
+              {s.colorway} • <span className="tabular-nums">{s.releaseYear}</span>
             </p>
 
             {/* Fit note */}
@@ -226,6 +226,7 @@ export function ShoeDetailModal({
                   return (
                     <button
                       key={size}
+                      disabled={s.soldOut}
                       onClick={() => setSelectedSize(size)}
                       className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-1 text-xs font-medium transition-all border ${
                         selected
@@ -255,7 +256,7 @@ export function ShoeDetailModal({
 
             {/* Price + Add to bag */}
             <div className="flex items-center justify-between mb-6 pt-6 border-t border-white/10">
-              <span className="text-2xl font-bold text-white">${s.price}</span>
+              <span className="text-2xl font-bold text-white tabular-nums">${s.price}</span>
               <div className="flex items-center gap-2 text-xs text-muted">
                 <Truck className="w-3 h-3" />
                 <span>Free archive shipping</span>

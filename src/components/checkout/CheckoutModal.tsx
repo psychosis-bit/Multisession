@@ -53,6 +53,7 @@ export function CheckoutModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const shippingCost = shipping.deliverySpeed === 'EXPRESS' ? EXPRESS_COST : 0;
   const discount = promoApplied ? subtotal * PROMO_DISCOUNT : 0;
@@ -323,27 +324,27 @@ export function CheckoutModal({
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-5 mb-6 backdrop-blur">
                     <div className="flex justify-between text-sm mb-1">
                       <span className="text-white/60">Items ({items.reduce((s, i) => s + i.quantity, 0)})</span>
-                      <span className="text-white">${subtotal.toFixed(2)}</span>
+                      <span className="text-white tabular-nums">${subtotal.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-sm mb-1">
                       <span className="text-white/60">Shipping</span>
-                      <span className={shipping.deliverySpeed === 'EXPRESS' ? 'text-red-400' : 'text-emerald-400'}>
+                      <span className={`tabular-nums ${shipping.deliverySpeed === 'EXPRESS' ? 'text-red-400' : 'text-emerald-400'}`}>
                         {shipping.deliverySpeed === 'EXPRESS' ? '+$15.00' : 'Free'}
                       </span>
                     </div>
                     {promoApplied && (
                       <div className="flex justify-between text-sm mb-1">
                         <span className="text-white/60">Promo (VAULT10)</span>
-                        <span className="text-emerald-400">-${discount.toFixed(2)}</span>
+                        <span className="text-emerald-400 tabular-nums">-${discount.toFixed(2)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-sm mb-1 text-white/60">
                       <span>Estimated tax</span>
-                      <span>${tax.toFixed(2)}</span>
+                      <span className="tabular-nums">${tax.toFixed(2)}</span>
                     </div>
                     <div className="border-t border-white/10 pt-3 mt-3 flex justify-between text-base font-bold text-white">
                       <span>Total</span>
-                      <span>${total.toFixed(2)}</span>
+                      <span className="tabular-nums">${total.toFixed(2)}</span>
                     </div>
                   </div>
 
@@ -512,15 +513,24 @@ export function CheckoutModal({
                   </div>
 
                   <div className="flex items-center justify-center gap-2 mb-8">
-                    <span className="text-3xl font-bold tracking-tighter text-white">{order.id}</span>
+                    <span className="text-3xl font-bold tracking-tighter text-white tabular-nums">{order.id}</span>
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(order.id);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
                       }}
                       className="w-8 h-8 rounded-full bg-white/5 border border-white/10 text-white flex items-center justify-center hover:bg-white/10 transition-all"
                     >
-                      <Copy className="w-4 h-4" />
+                      {copied ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
                     </button>
+                    {copied && (
+                      <span className="text-[10px] text-emerald-400 font-medium animate-pulse">Copied!</span>
+                    )}
                   </div>
 
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-6 mb-8 backdrop-blur">
@@ -548,28 +558,28 @@ export function CheckoutModal({
                     <div className="space-y-2 text-sm mb-6">
                       <div className="flex justify-between text-white/60">
                         <span>Subtotal</span>
-                        <span>${subtotal.toFixed(2)}</span>
+                        <span className="tabular-nums">${subtotal.toFixed(2)}</span>
                       </div>
                       {shippingCost > 0 && (
                         <div className="flex justify-between text-white/60">
                           <span>Express shipping</span>
-                          <span>+${shippingCost.toFixed(2)}</span>
+                          <span className="tabular-nums">+${shippingCost.toFixed(2)}</span>
                         </div>
                       )}
                       {discount > 0 && (
                         <div className="flex justify-between text-emerald-400">
                           <span>Promo discount</span>
-                          <span>-${discount.toFixed(2)}</span>
+                          <span className="text-emerald-400 tabular-nums">-${discount.toFixed(2)}</span>
                         </div>
                       )}
                       <div className="flex justify-between text-white/60">
                         <span>Tax</span>
-                        <span>${tax.toFixed(2)}</span>
+                        <span className="tabular-nums">${tax.toFixed(2)}</span>
                       </div>
                     </div>
                     <div className="border-t border-white/10 pt-4 flex justify-between text-lg font-bold text-white">
                       <span>Total charged</span>
-                      <span>${total.toFixed(2)}</span>
+                      <span className="tabular-nums">${total.toFixed(2)}</span>
                     </div>
                   </div>
 

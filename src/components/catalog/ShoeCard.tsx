@@ -236,7 +236,7 @@ export function ShoeCard({
             <span className="text-[10px] sm:text-xs font-medium text-white">{shoe.category}</span>
           </div>
           <h3 className="text-base sm:text-lg font-bold text-white leading-tight">{shoe.model ?? ''}</h3>
-          <p className="text-[11px] sm:text-sm text-muted mt-1">{shoe.colorway} • {shoe.releaseYear}</p>
+          <p className="text-[11px] sm:text-sm text-muted mt-1">{shoe.colorway} • <span className="tabular-nums">{shoe.releaseYear}</span></p>
 
           {/* Material tags (slide in on hover) */}
           <motion.div
@@ -253,7 +253,7 @@ export function ShoeCard({
           </motion.div>
 
           <div className="mt-4 flex items-center justify-between">
-            <span className="text-lg sm:text-xl font-bold text-white">${shoe.price}</span>
+            <span className="text-lg sm:text-xl font-bold text-white tabular-nums">${shoe.price}</span>
             <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 text-muted/60 group-hover:text-white transition-colors" />
           </div>
         </div>
