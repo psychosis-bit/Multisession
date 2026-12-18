@@ -27,7 +27,7 @@ import { Footer } from '@/components/layout/Footer';
 import { AdminUploadModal } from '@/components/admin/AdminUploadModal';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { TrackOrderModal } from '@/components/modals/TrackOrderModal';
-import { saveOrderToSupabase } from '@/services/shoeService';
+import { saveOrderToSupabase, type ServerOrderReceipt } from '@/services/shoeService';
 
 // ============================================
 // Types & Constants
@@ -331,8 +331,10 @@ export function App() {
   // --- Checkout State ---
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+  const [checkoutReceipt, setCheckoutReceipt] = useState<ServerOrderReceipt | null>(null);
 
   const handleReserveOrder = useCallback(() => {
+    setCheckoutReceipt(null);
     setIsBagOpen(false);
     setIsCheckoutOpen(true);
   }, []);
@@ -344,15 +346,24 @@ export function App() {
     setLastOrderId(orderId);
     // Close checkout modal
     setIsCheckoutOpen(false);
-    // Persist order to Supabase (non-blocking)
+    // Store receipt so Vault Bag drawer can show the receipt view
     if (order) {
+      setCheckoutReceipt({
+        orderRef: orderId,
+        items: order.items.map((i) => ({ id: i.shoe.id, size: i.size, quantity: i.quantity })),
+        subtotal: order.subtotal,
+        total: order.total,
+        status: 'pending',
+        createdAt: order.createdAt,
+      });
+      // Persist order to Supabase (non-blocking)
       try {
         const orderPayload = {
-          items: order.items.map(item => ({
-            shoeId: item.shoe.id,
-            size: item.size,
-            quantity: item.quantity,
-            price: item.shoe.price,
+          items: order.items.map((i) => ({
+            shoeId: i.shoe.id,
+            size: i.size,
+            quantity: i.quantity,
+            price: i.shoe.price,
           })),
           total: order.total,
           customerEmail: order.shipping.email,
@@ -364,6 +375,8 @@ export function App() {
         console.warn('[App] Failed to save order to Supabase:', err);
       }
     }
+    // Re-open bag drawer to show receipt view
+    setIsBagOpen(true);
     showToast('order', `Order ${orderId} confirmed!`);
     setTimeout(() => setLastOrderId(null), 5000);
   }, []);
@@ -757,6 +770,11 @@ export function App() {
           onRemove={handleRemoveFromBag}
           onQuantityChange={handleQuantityChange}
           onReserve={handleReserveOrder}
+          checkoutReceipt={checkoutReceipt}
+          onDone={() => {
+            setCheckoutReceipt(null);
+            setIsBagOpen(false);
+          }}
         />
       )}
 

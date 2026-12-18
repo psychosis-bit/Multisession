@@ -57,6 +57,7 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
   const [pinError, setPinError] = useState(false);
   const [activeTab, setActiveTab] = useState<'orders' | 'catalog'>('orders');
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled'>('ALL');
   const [shoes, setShoes] = useState<ShoeItem[]>([]);
   const [soldOutShoes, setSoldOutShoes] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
@@ -294,6 +295,10 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
       shoe.colorway.toLowerCase().includes(deletePickerQuery.toLowerCase()),
   );
 
+  const filteredOrders = orderStatusFilter === 'ALL'
+    ? orders
+    : orders.filter((o) => o.status === orderStatusFilter);
+
   return (
     <AnimatePresence>
       {authenticated ? (
@@ -369,6 +374,16 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
               })}
             </div>
 
+            {/* Status filter chip */}
+            {orderStatusFilter !== 'ALL' && (
+              <div className="flex items-center gap-2 mt-2 mb-4">
+                <span className="text-[10px] font-bold text-white/50 uppercase">Showing:</span>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeStyle(orderStatusFilter)}`}>
+                  {orderStatusFilter.charAt(0).toUpperCase() + orderStatusFilter.slice(1)}
+                </span>
+              </div>
+            )}
+
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-8 md:p-12">
               {error && (
@@ -388,7 +403,21 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
               {activeTab === 'orders' && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase">Incoming Orders</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-bold tracking-widest text-white/70 uppercase">Incoming Orders</h3>
+                      <select
+                        value={orderStatusFilter}
+                        onChange={(e) => setOrderStatusFilter(e.target.value as typeof orderStatusFilter)}
+                        className="w-32 pl-2 pr-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-white/30 appearance-none cursor-pointer"
+                      >
+                        <option value="ALL">All Statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="shipped">Shipped</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </div>
                     <Button variant="ghost" size="sm" onClick={loadOrders} disabled={loading}>
                       <RefreshCw className="w-3 h-3 mr-2" />
                       {loading ? 'Refreshing…' : 'Refresh'}
@@ -422,7 +451,7 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/5">
-                          {orders.map((order) => (
+                          {filteredOrders.map((order) => (
                             <tr key={order.id} className="hover:bg-white/5 transition-colors">
                               <td className="px-6 py-3 text-sm font-mono text-white">{order.orderRef}</td>
                               <td className="px-6 py-3 text-sm">
@@ -875,6 +904,17 @@ export function AdminDashboard({ onBack, onCatalogMutated }: AdminDashboardProps
       )}
     </AnimatePresence>
   );
+}
+
+function badgeStyle(status: string): string {
+  const styles: Record<string, string> = {
+    pending: 'text-amber-400 border-amber-400/20 bg-amber-400/10',
+    confirmed: 'text-blue-400 border-blue-400/20 bg-blue-400/10',
+    shipped: 'text-cyan-400 border-cyan-400/20 bg-cyan-400/10',
+    delivered: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10',
+    cancelled: 'text-rose-400 border-rose-400/20 bg-rose-400/10',
+  };
+  return styles[status] || 'text-white border-white/20 bg-white/10';
 }
 
 export default AdminDashboard;
