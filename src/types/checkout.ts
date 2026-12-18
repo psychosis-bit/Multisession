@@ -33,6 +33,8 @@ export interface CheckoutFormErrors {
   nameOnCard?: string;
 }
 
+export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+
 export interface Order {
   id: string;
   items: BagItem[];
@@ -43,6 +45,7 @@ export interface Order {
   tax: number;
   discount: number;
   total: number;
+  status: OrderStatus;
   createdAt: string;
 }
 

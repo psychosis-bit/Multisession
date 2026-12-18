@@ -324,20 +324,31 @@ export default async function handler(
           // and normalize each against the corresponding stored column.
           // POST stores customer_email lowercased and customer_phone via normalizePhone(),
           // so lookup must mirror that per-channel normalization.
+          // Use separate parameterized queries to avoid SQL fragment interpolation
+          // (which would cause "$3" syntax errors in neon's sql tagged template).
           const isEmail = contactTrimmed.includes('@');
           const normalizedContact = isEmail
             ? contactTrimmed.toLowerCase()
             : normalizePhone(contactTrimmed);
 
-          const rows = asRows(await sql`
-            SELECT order_ref, items, total, status, created_at
-            FROM public.orders
-            WHERE order_ref = ${normalizedRef}
-              AND (
-                ${isEmail ? 'lower(customer_email) = ' : 'lower(customer_phone) = '}${normalizedContact}
-              )
-            LIMIT 1
-          `);
+          let rows;
+          if (isEmail) {
+            rows = asRows(await sql`
+              SELECT order_ref, items, total, status, created_at
+              FROM public.orders
+              WHERE order_ref = ${normalizedRef}
+                AND lower(customer_email) = ${normalizedContact}
+              LIMIT 1
+            `);
+          } else {
+            rows = asRows(await sql`
+              SELECT order_ref, items, total, status, created_at
+              FROM public.orders
+              WHERE order_ref = ${normalizedRef}
+                AND lower(customer_phone) = ${normalizedContact}
+              LIMIT 1
+            `);
+          }
 
           const row = rows[0];
           if (!row) {

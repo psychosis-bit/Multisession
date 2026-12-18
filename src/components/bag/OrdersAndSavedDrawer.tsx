@@ -10,7 +10,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { ShoeItem } from '@/types/shoe';
-import { Order } from '@/types/checkout';
+import { Order, OrderStatus } from '@/types/checkout';
 
 const STORAGE_KEY = 'vault_order_history';
 
@@ -23,11 +23,12 @@ export interface OrdersAndSavedDrawerProps {
   onReorderOrder?: (order: Order) => void;
 }
 
-const ORDER_STATUS: Record<string, { label: string; color: string }> = {
-  PENDING: { label: 'Processing', color: 'text-amber-400 border-amber-400/20 bg-amber-400/10' },
-  SHIPPED: { label: 'Shipped', color: 'text-blue-400 border-blue-400/20 bg-blue-400/10' },
-  DELIVERED: { label: 'Delivered', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10' },
-  CANCELLED: { label: 'Cancelled', color: 'text-rose-400 border-rose-400/20 bg-rose-400/10' },
+const ORDER_STATUS: Record<OrderStatus, { label: string; color: string }> = {
+  pending: { label: 'Processing', color: 'text-amber-400 border-amber-400/20 bg-amber-400/10' },
+  confirmed: { label: 'Confirmed', color: 'text-blue-400 border-blue-400/20 bg-blue-400/10' },
+  shipped: { label: 'Shipped', color: 'text-cyan-400 border-cyan-400/20 bg-cyan-400/10' },
+  delivered: { label: 'Delivered', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10' },
+  cancelled: { label: 'Cancelled', color: 'text-rose-400 border-rose-400/20 bg-rose-400/10' },
 };
 
 export function OrdersAndSavedDrawer({
@@ -170,8 +171,8 @@ export function OrdersAndSavedDrawer({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                               <span className="text-sm font-bold text-white">{order.id}</span>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS.DELIVERED.color}`}>
-                                {ORDER_STATUS.DELIVERED.label}
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${ORDER_STATUS[order.status]?.color || ORDER_STATUS.delivered.color}`}>
+                                {ORDER_STATUS[order.status]?.label || ORDER_STATUS.delivered.label}
                               </span>
                             </div>
                             <p className="text-xs text-muted mb-2">

@@ -120,6 +120,7 @@ export function CheckoutModal({
         tax,
         discount,
         total: receipt.total,
+        status: 'pending',
         createdAt: receipt.createdAt,
       };
       setOrder(newOrder);

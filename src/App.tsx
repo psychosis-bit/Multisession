@@ -356,6 +356,27 @@ export function App() {
         status: 'pending',
         createdAt: order.createdAt,
       });
+      // Persist order to local Vault Order History so OrdersAndSavedDrawer shows it
+      try {
+        const existing = localStorage.getItem('vault_order_history');
+        const history = existing ? JSON.parse(existing) as Order[] : [];
+        const newOrder: Order = {
+          id: orderId,
+          items: order.items,
+          shipping: order.shipping,
+          payment: order.payment,
+          subtotal: order.subtotal,
+          shippingCost: order.shippingCost,
+          tax: order.tax,
+          discount: order.discount,
+          total: order.total,
+          status: 'pending',
+          createdAt: order.createdAt,
+        };
+        localStorage.setItem('vault_order_history', JSON.stringify([newOrder, ...history]));
+      } catch {
+        // Ignore localStorage write failures
+      }
       // Persist order to Supabase (non-blocking)
       try {
         const orderPayload = {
