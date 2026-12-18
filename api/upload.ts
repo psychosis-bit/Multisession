@@ -75,7 +75,14 @@ export default async function handler(
   res: VercelResponse
 ) {
   try {
-    // Per-IP rate limiting to throttle rapid upload attempts.
+    // Verify admin PIN BEFORE applying rate limiting so failed PIN attempts
+    // are scoped separately and do not consume the shared upload budget.
+    const pinCheck = checkAdminPin(req);
+    if (!pinCheck.valid) {
+      return res.status(pinCheck.status ?? 500).json({ error: pinCheck.error });
+    }
+
+    // Per-IP rate limiting to throttle rapid upload attempts (after auth).
     const rateLimitResult = rateLimit(req);
     if (!rateLimitResult.allowed) {
       res.setHeader('Retry-After', String(rateLimitResult.retryAfter));
@@ -83,11 +90,6 @@ export default async function handler(
         error: 'Too many requests. Please try again later.',
         retryAfter: rateLimitResult.retryAfter,
       });
-    }
-
-    const pinCheck = checkAdminPin(req);
-    if (!pinCheck.valid) {
-      return res.status(pinCheck.status ?? 500).json({ error: pinCheck.error });
     }
 
     if (req.method !== 'POST') {
@@ -125,7 +127,9 @@ export default async function handler(
         return res.status(400).json({ error: 'fileData (base64) is required' });
       }
 
-      const buffer = Buffer.from(fileData, 'base64');
+      // Strip optional data:image/...;base64, prefix if present before decoding.
+      const cleanBase64 = fileData.replace(/^data:image\/[^;]+;base64,/, '');
+      const buffer = Buffer.from(cleanBase64, 'base64');
       if (!buffer.length || buffer.length > MAX_FILE_SIZE) {
         return res.status(400).json({ error: 'File too large. Maximum size: 5MB' });
       }

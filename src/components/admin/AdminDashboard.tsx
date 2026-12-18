@@ -124,6 +124,8 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
 
       if (res.status === 401) {
         sessionStorage.removeItem(ADMIN_PIN_STORAGE_KEY);
+        setPin('');
+        setUploadModalOpen(false);
         setPinError(true);
         return;
       }

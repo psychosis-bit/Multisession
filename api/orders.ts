@@ -34,6 +34,15 @@ function isPositiveInteger(value: unknown): value is number {
   );
 }
 
+/**
+ * Normalizes a phone number for exact-match lookup by stripping formatting
+ * characters (spaces, +, -, (, )) and trimming whitespace, leaving only
+ * digits and an optional leading + for country codes.
+ */
+function normalizePhone(phone: string): string {
+  return phone.trim().replace(/[^0-9+]/g, '');
+}
+
 function verifyAdminPin(req: VercelRequest): {
   ok: boolean;
   status: number;
@@ -181,7 +190,7 @@ export default async function handler(
 
         const customerName = body.customerName?.trim();
         const customerEmail = body.customerEmail?.trim().toLowerCase();
-        const customerPhone = body.customerPhone?.trim();
+        const customerPhone = body.customerPhone ? normalizePhone(body.customerPhone) : undefined;
         const shippingAddress = body.shippingAddress;
         const items = body.items;
 
@@ -306,7 +315,7 @@ export default async function handler(
 
           // Normalize inputs before querying to avoid broad partial matching.
           const normalizedRef = ref.trim().toUpperCase();
-          const normalizedContact = con.trim().toLowerCase();
+          const normalizedContact = normalizePhone(con);
           if (!normalizedRef || !normalizedContact) {
             return res.status(400).json({ error: 'orderRef and contact must not be empty' });
           }
