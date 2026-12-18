@@ -10,6 +10,7 @@ import {
   Truck,
   Mail,
   MapPin,
+  Image as ImageIcon,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -17,6 +18,7 @@ import Badge from '@/components/ui/Badge';
 import { modalContent } from '@/styles/motion';
 import { trackCustomerOrder } from '@/services/shoeService';
 import type { ShoeItem } from '@/types/shoe';
+import { SHOES as LOCAL_SHOES } from '@/data/shoes';
 
 /** Mapped order for display in the modal */
 interface TrackOrderResult {
@@ -38,6 +40,47 @@ interface TrackOrderResult {
   estimatedDelivery?: string;
 }
 
+/** Local catalog lookup for client-side fallback */
+function findShoeLocal(shoeId: string): ShoeItem | undefined {
+  return LOCAL_SHOES.find(s => s.id === shoeId);
+}
+
+/** Hydrate an API item with full shoe metadata (API first, local fallback) */
+function hydrateItem(apiItem: { id: string; size: string; quantity: number; price?: number; brand?: string; model?: string; colorway?: string; image?: string; accentColor?: string }): { shoe: ShoeItem; size: string; quantity: number; price: number } {
+  const localShoe = findShoeLocal(apiItem.id);
+  const brand = apiItem.brand ?? localShoe?.brand ?? 'Unknown';
+  const model = apiItem.model ?? localShoe?.model ?? apiItem.id;
+  const colorway = apiItem.colorway ?? localShoe?.colorway ?? '';
+  const image = apiItem.image ?? localShoe?.image ?? '';
+  const accentColor = apiItem.accentColor ?? localShoe?.accentColor ?? '#c8ff00';
+  const price = typeof apiItem.price === 'number' ? apiItem.price : (localShoe?.price ?? 0);
+  
+  const shoe: ShoeItem = {
+    id: apiItem.id,
+    brand,
+    model,
+    colorway,
+    category: localShoe?.category ?? 'Sneakers',
+    releaseYear: localShoe?.releaseYear ?? new Date().getFullYear(),
+    price,
+    image,
+    accentColor,
+    sizes: localShoe?.sizes ?? [],
+    materials: localShoe?.materials ?? [],
+    story: localShoe?.story ?? '',
+    badge: localShoe?.badge,
+    sku: localShoe?.sku,
+    fitNote: localShoe?.fitNote,
+  };
+  
+  return {
+    shoe,
+    size: apiItem.size ?? '',
+    quantity: typeof apiItem.quantity === 'number' ? apiItem.quantity : 1,
+    price,
+  };
+}
+
 interface TrackOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -50,8 +93,6 @@ const STATUS_CONFIG: Record<TrackOrderResult['status'], { label: string; color: 
   DELIVERED: { label: 'Delivered', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/10', icon: <CheckCircle2 className="w-3 h-3" /> },
   CANCELLED: { label: 'Cancelled', color: 'text-rose-400 border-rose-400/20 bg-rose-400/10', icon: <AlertCircle className="w-3 h-3" /> },
 };
-
-const DEFAULT_ACCENT = '#c8ff00';
 
 function safeParseDate(dateString: string): Date | null {
   try {
@@ -115,27 +156,10 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
     try {
       const data = await trackCustomerOrder(ref, con);
       if (data) {
-        // Map AdminOrder to TrackOrderResult with proper status typing
-        // AdminOrder items have { id, size, quantity, price } - create shoe objects
-        const items = data.items.map((item) => ({
-          shoe: {
-            id: item.id,
-            brand: 'Unknown',
-            model: item.id,
-            colorway: '',
-            category: 'Sneakers' as const,
-            releaseYear: new Date().getFullYear(),
-            price: toNumber(item.price),
-            image: '',
-            accentColor: DEFAULT_ACCENT,
-            sizes: [],
-            materials: [],
-            story: '',
-          } as ShoeItem,
-          size: item.size ?? '',
-          quantity: typeof item.quantity === 'number' ? item.quantity : 1,
-          price: toNumber(item.price),
-        }));
+        // Hydrate items with full shoe metadata (API returns hydrated data, but we have local fallback)
+        const items = (data.items as Array<{ id: string; size: string; quantity: number; price?: number; brand?: string; model?: string; colorway?: string; image?: string; accentColor?: string }> || [])
+          .map(hydrateItem);
+        
         setResult({
           ...data,
           status: (data.status?.toUpperCase() ?? 'PENDING') as TrackOrderResult['status'],
@@ -178,7 +202,7 @@ export function TrackOrderModal({ isOpen, onClose }: TrackOrderModalProps) {
           initial="initial"
           animate="enter"
           exit="exit"
-          className="relative w-full max-w-2xl max-h-[90vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-full max-w-2xl max-h-[85vh] rounded-3xl bg-surface border border-white/10 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close button */}
@@ -280,7 +304,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-      className="p-8 md:p-12 border-t border-white/5"
+      className="p-8 md:p-12 border-t border-white/5 max-h-[65vh] overflow-y-auto"
     >
       <div className="mb-8">
         <div className="flex items-center justify-between mb-6">
@@ -324,11 +348,20 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
           <div className="space-y-4">
             {safeItems.map((item, i) => (
               <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
-                <img
-                  src={item.shoe.image || '/vite.svg'}
-                  alt={item.shoe.model ?? 'Unknown model'}
-                  className="w-16 h-16 rounded-xl object-cover bg-surface border border-white/10"
-                />
+                <div className="relative w-16 h-16 rounded-xl bg-surface border border-white/10 flex items-center justify-center overflow-hidden flex-shrink-0">
+                  <img
+                    src={item.shoe.image}
+                    alt={item.shoe.model ?? 'Unknown model'}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                    }}
+                  />
+                  <div className="hidden absolute inset-0 flex items-center justify-center bg-white/5">
+                    <ImageIcon className="w-8 h-8 text-white/30" />
+                  </div>
+                </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold tracking-wider text-white/50 uppercase mb-1">
                     {item.shoe.brand ?? 'Unknown'}
@@ -336,7 +369,7 @@ function OrderDetailsCard({ order, onNewSearch }: { order: TrackOrderResult; onN
                   <div className="text-sm font-semibold text-white truncate">{item.shoe.model ?? 'Unknown model'}</div>
                   <div className="text-xs text-muted mt-1">{item.shoe.colorway ?? ''} • Size {item.size} × {item.quantity}</div>
                 </div>
-                <span className="text-sm font-bold text-white">${toNumber(item.price * item.quantity).toFixed(2)}</span>
+                <span className="text-sm font-bold text-white tabular-nums">${toNumber(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))}
           </div>

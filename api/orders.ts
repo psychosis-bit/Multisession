@@ -355,10 +355,38 @@ export default async function handler(
             return res.status(404).json({ error: 'Order not found' });
           }
 
+          // Hydrate items with full shoe metadata from catalog
+          const rawItems = row.items as Array<{ id: string; size: string; quantity: number; price?: number }> || [];
+          
+          // Fetch full shoe metadata for each item
+          const shoeIds = [...new Set(rawItems.map(item => item.id))];
+          const shoeRows = shoeIds.length > 0 ? asRows(await sql`
+            SELECT id, brand, model, colorway, image, accent_color
+            FROM public.shoes
+            WHERE id = ANY(${shoeIds})
+          `) : [];
+          
+          const shoeMap = new Map(shoeRows.map(s => [s.id, s]));
+          
+          const hydratedItems = rawItems.map(item => {
+            const shoe = shoeMap.get(item.id);
+            return {
+              id: item.id,
+              size: item.size,
+              quantity: item.quantity,
+              price: item.price,
+              brand: shoe?.brand ?? 'Unknown',
+              model: shoe?.model ?? item.id,
+              colorway: shoe?.colorway ?? '',
+              image: shoe?.image ?? '',
+              accentColor: shoe?.accent_color ?? '#c8ff00',
+            };
+          });
+          
           // Return only non-sensitive tracking fields (no customer PII).
           return res.status(200).json({
             orderRef: row.order_ref,
-            items: row.items,
+            items: hydratedItems,
             total: row.total,
             status: row.status,
             createdAt: row.created_at,
